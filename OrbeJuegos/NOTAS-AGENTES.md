@@ -21,7 +21,7 @@ App Android WebView, todo offline, three.js r128 sin módulos (`www/lib/three.mi
 - Nada de llaves ni contraseñas en el repo. No hacer commit ni push: lo hace la sesión principal al revisar.
 
 ## Pruebas sin teléfono
-- puppeteer-core: `C:/Users/laura/AppData/Local/Temp/claude/417fef55de20489d/5aa0f9d4-3c6a-4f93-afb7-4984b8af8747/scratchpad/pptr/node_modules`
+- puppeteer-core: `C:/Users/laura/AppData/Local/Temp/claude/417fef55de20489d/0f9f303c-eb8b-4d4b-912a-96395a19d360/scratchpad/pptr/node_modules`
 - Chrome: `C:/Program Files/Google/Chrome/Application/chrome.exe` con `--use-angle=swiftshader --enable-unsafe-swiftshader --ignore-gpu-blocklist --allow-file-access-from-files`
 - Abrir `file:///C:/Users/laura/Documents/Orbe/OrbeJuegos/app/src/main/assets/www/index.html?captura=1&dpr=2[&juego=...]`, esperar `window.__listo` (timeout 300 s), `OJ.mudo = true`, cerrar la ayuda con `document.querySelector('.velo .btn')?.click()`.
 - Para probar una vista 3D suelta: abrir `index.html?captura=1&dpr=2`, quitar `.home`, `addScriptTag` con el archivo y `OJ.setGame(OJ.MiVista3D({...}))`.
