@@ -381,6 +381,47 @@
       }
       void RAD;
     }
+    /* Números bien grandes y repetidos en SEIS lados (cuatro por el ecuador y uno en cada polo): desde arriba casi siempre se ve alguno.
+       A_NUM es el radio del redondel en radianes sobre la bola. */
+    const A_NUM = 0.56;
+    function numeroEn(g, cx, cy, R, i, letra) {      // número en negrita que llena el redondel de radio R (px)
+      const s = String(i), dos = s.length > 1, px = R * (dos ? 1.44 : 1.6), raya = i === 6 || i === 9;
+      g.save(); g.translate(cx, cy + px * 0.055 - (raya ? R * 0.1 : 0)); if (dos) g.scale(0.82, 1);
+      g.fillStyle = letra; g.font = '900 ' + px.toFixed(1) + 'px Nunito, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(s, 0, 0);
+      g.restore();
+      if (raya) g.fillRect(cx - R * 0.3, cy + R * 0.63, R * 0.6, R * 0.11);
+    }
+    /* El redondel de un polo: se pinta plano y se envuelve punto por punto para que salga redondo y sin estirar sobre la esfera */
+    function casquete(i, fondoN, letra, aro, W, H, abajo) {
+      const S = 256, e = document.createElement('canvas'); e.width = e.height = S;
+      const eg = e.getContext('2d'); eg.fillStyle = fondoN; eg.fillRect(0, 0, S, S);
+      if (aro) { eg.strokeStyle = letra; eg.lineWidth = 9; eg.beginPath(); eg.arc(S / 2, S / 2, S / 2 - 6, 0, 2 * PI); eg.stroke(); }
+      numeroEn(eg, S / 2, S / 2, S / 2, i, letra);
+      const src = eg.getImageData(0, 0, S, S).data, Hc = Math.ceil(A_NUM / PI * H) + 1, c = document.createElement('canvas'); c.width = W; c.height = Hc;
+      const cg = c.getContext('2d'), im = cg.createImageData(W, Hc), d = im.data, sg = abajo ? -1 : 1;
+      for (let y = 0; y < Hc; y++) {
+        const th = (y + 0.5) / H * PI, r = th / A_NUM * (S / 2 - 1.5), al = clamp((A_NUM - th) / (PI / H) + 0.5, 0, 1); if (al <= 0) continue;
+        for (let x = 0; x < W; x++) {
+          const ph = (x + 0.5) / W * 2 * PI, fx = clamp(S / 2 - r * Math.cos(ph) - 0.5, 0, S - 1.001), fy = clamp(S / 2 + sg * r * Math.sin(ph) - 0.5, 0, S - 1.001);
+          const x0 = fx | 0, y0 = fy | 0, ax = fx - x0, ay = fy - y0, p = (y0 * S + x0) * 4, q = p + S * 4, o = (y * W + x) * 4;
+          for (let k = 0; k < 3; k++) d[o + k] = (src[p + k] * (1 - ax) + src[p + 4 + k] * ax) * (1 - ay) + (src[q + k] * (1 - ax) + src[q + 4 + k] * ax) * ay;
+          d[o + 3] = 255 * al;
+        }
+      }
+      cg.putImageData(im, 0, 0); return c;
+    }
+    function marcas(g, w, h, i, fondoN, letra, aro) {
+      const RAD = h / PI, R = A_NUM * RAD, W = g.canvas.width, H = g.canvas.height;
+      const borde = (u, a) => { g.beginPath(); for (let k = 0; k < 72; k++) { const t = k / 72 * 2 * PI; g.lineTo(u * w + Math.atan2(Math.sin(a) * Math.cos(t), Math.cos(a)) * RAD, h / 2 - Math.asin(Math.sin(a) * Math.sin(t)) * RAD); } g.closePath(); };
+      [0, 0.25, 0.5, 0.75, 1].forEach(u => {
+        g.fillStyle = fondoN; borde(u, A_NUM); g.fill();
+        if (aro) { g.strokeStyle = letra; g.lineWidth = 3; borde(u, A_NUM - 0.03); g.stroke(); }
+        numeroEn(g, u * w, h / 2, R, i, letra);
+      });
+      const alto = (Math.ceil(A_NUM / PI * H) + 1) * h / H;
+      g.drawImage(casquete(i, fondoN, letra, aro, W, H, false), 0, 0, w, alto);
+      g.save(); g.translate(0, h); g.scale(1, -1); g.drawImage(casquete(i, fondoN, letra, aro, W, H, true), 0, 0, w, alto); g.restore();
+    }
     function bolaTex(i) {
       return tex(512, 256, (g, w, h) => {
         const RAD = h / PI, MARFIL = '#f6f1e2';
@@ -389,13 +430,8 @@
           fondoTema(g, w, h, i, c, i > 8);
           const disco = (u, a, color) => { g.fillStyle = color; g.beginPath(); for (let k = 0; k < 56; k++) { const t = k / 56 * 2 * PI; g.lineTo(u * w + Math.atan2(Math.sin(a) * Math.cos(t), Math.cos(a)) * RAD, h / 2 - Math.asin(Math.sin(a) * Math.sin(t)) * RAD); } g.closePath(); g.fill(); };
           if (i === 0) { [0, 0.5].forEach(u => disco(u, 0.13, tema === 'neon' ? '#3ff3ff' : tema === 'lava' ? '#ff6a1a' : tema === 'oro' ? '#c8962a' : '#d61f2c')); return; }
-          const fondoN = tema === 'oro' ? '#e9c25a' : tema === 'neon' ? '#0a0a12' : '#fbf8ee', letra = tema === 'neon' ? mezcla(c, '#ffffff', 0.3) : '#141414';
-          [0.25, 0.75].forEach(u => {
-            disco(u, 0.41, fondoN);
-            if (tema === 'neon') { g.strokeStyle = letra; g.lineWidth = 3; g.beginPath(); for (let k = 0; k <= 56; k++) { const t = k / 56 * 2 * PI, a = 0.41; g.lineTo(u * w + Math.atan2(Math.sin(a) * Math.cos(t), Math.cos(a)) * RAD, h / 2 - Math.asin(Math.sin(a) * Math.sin(t)) * RAD); } g.stroke(); }
-            g.fillStyle = letra; g.font = '900 ' + (i > 9 ? 37 : 47) + 'px Nunito, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(i), u * w, h / 2 + 3);
-            if (i === 6 || i === 9) g.fillRect(u * w - 11, h / 2 + 20, 22, 3.5);
-          });
+          const fondoN = tema === 'oro' ? '#f3d98a' : tema === 'neon' ? '#0a0a12' : '#fbf8ee', letra = tema === 'neon' ? mezcla(c, '#ffffff', 0.72) : '#0c0c0c';
+          marcas(g, w, h, i, fondoN, letra, tema === 'neon');
           return;
         }
         const disco = (u, a, color) => { g.fillStyle = color; g.beginPath(); for (let k = 0; k < 56; k++) { const t = k / 56 * 2 * PI; g.lineTo(u * w + Math.atan2(Math.sin(a) * Math.cos(t), Math.cos(a)) * RAD, h / 2 - Math.asin(Math.sin(a) * Math.sin(t)) * RAD); } g.closePath(); g.fill(); };
@@ -404,14 +440,10 @@
         if (i === 0) { g.fillStyle = MARFIL; g.fillRect(0, 0, w, h); puntos('#d61f2c'); return; }
         const c = COL[i > 8 ? i - 8 : i];
         if (i > 8) { g.fillStyle = MARFIL; g.fillRect(0, 0, w, h); g.fillStyle = c; g.fillRect(0, h * 0.305, w, h * 0.39); } else { g.fillStyle = c; g.fillRect(0, 0, w, h); }
-        [0.25, 0.75].forEach(u => {
-          disco(u, 0.41, '#fbf8ee');
-          g.fillStyle = '#141414'; g.font = '900 ' + (i > 9 ? 37 : 47) + 'px Nunito, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(i), u * w, h / 2 + 3);
-          if (i === 6 || i === 9) g.fillRect(u * w - 11, h / 2 + 20, 22, 3.5);
-        });
+        marcas(g, w, h, i, '#fdfbf3', '#0c0c0c', false);
       });
     }
-    const bG = new THREE.SphereGeometry(BR, 36, 24), BRILLO = 1.5;
+    const bG = new THREE.SphereGeometry(BR, 56, 40), BRILLO = 1.5;
     const bolas = fis.b.map((_, i) => {
       const t = bolaTex(i), o = { map: t, roughness: 0.07, metalness: 0, envMapIntensity: BRILLO };
       if (pool && (tema === 'lava' || tema === 'neon')) Object.assign(o, { emissive: 0xffffff, emissiveMap: t, emissiveIntensity: tema === 'lava' ? 0.55 : 0.4 });      // las grietas y el neón brillan solos
