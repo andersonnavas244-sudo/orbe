@@ -48,6 +48,19 @@
     { id: 'bolo-palos', ev: 'bolo.palos', meta: 6, txt: 'Tumba 6 palos en el bolo criollo', premio: 90, j: 'bolo' },
     { id: 'bolo-tres', ev: 'bolo.tres', meta: 1, txt: 'Tumba los tres palos de un solo tiro', premio: 130, j: 'bolo' },
     { id: 'bolo-gana', ev: 'bolo.gana', meta: 1, txt: 'Gana un chico de bolo criollo', premio: 120, j: 'bolo' },
+    /* juegos nuevos: los eventos los mandan rana.js, coca.js, canicas.js, cartas.js y loteria.js (y «juego.gana» lo manda partida()) */
+    { id: 'rana-boca', ev: 'rana.boca', meta: 2, txt: 'Mete 2 argollas en la boca de la rana', premio: 130, j: 'rana' },
+    { id: 'rana-molino', ev: 'rana.molino', meta: 2, txt: 'Mete 2 argollas por el molino', premio: 90, j: 'rana' },
+    { id: 'rana-gana', ev: 'rana.gana', meta: 1, txt: 'Gana una partida de rana', premio: 120, j: 'rana' },
+    { id: 'coca-ensarta', ev: 'coca.ensarta', meta: 5, txt: 'Ensarta la coca 5 veces', premio: 90, j: 'coca' },
+    { id: 'coca-maroma', ev: 'coca.maroma', meta: 1, txt: 'Ensarta la coca con una maroma', premio: 140, j: 'coca' },
+    { id: 'can-saca', ev: 'canicas.saca', meta: 4, txt: 'Saca 4 canicas del círculo', premio: 90, j: 'canicas' },
+    { id: 'can-gana', ev: 'canicas.gana', meta: 1, txt: 'Gana una partida de canicas', premio: 120, j: 'canicas' },
+    { id: 'car-gana', ev: 'cartas.gana', meta: 1, txt: 'Gana una partida de cartas', premio: 120, j: 'cartas' },
+    { id: 'car-cierra', ev: 'cartas.cierra', meta: 2, txt: 'Cierra 2 rondas de chinchón', premio: 100, j: 'cartas' },
+    { id: 'car-21', ev: 'cartas.veintiuna', meta: 2, txt: 'Saca 21 dos veces en la veintiuna', premio: 100, j: 'cartas' },
+    { id: 'lot-marca', ev: 'loteria.marca', meta: 20, txt: 'Marca 20 figuras en la lotería', premio: 80, j: 'loteria' },
+    { id: 'lot-canta', ev: 'loteria.canta', meta: 1, txt: 'Canta ¡Lotería! y gana', premio: 130, j: 'loteria' },
     { id: 'jugar-3', ev: 'partidas', meta: 3, txt: 'Juega 3 partidas de lo que quieras', premio: 60, j: 'todos' },
   ];
   /* ---------------- logros (insignias para siempre) ---------------- */
@@ -65,6 +78,14 @@
     { id: 'come25', ev: 'parques.come', meta: 25, nom: 'Come fichas', ico: '😋', premio: 200 },
     { id: 'cielo40', ev: 'parques.cielo', meta: 40, nom: 'Camino al cielo', ico: '☁️', premio: 200 },
     { id: 'domino20', ev: 'domino.domino', meta: 20, nom: 'Duro del dominó', ico: '🁫', premio: 200 },
+    { id: 'boca1', ev: 'rana.boca', meta: 1, nom: 'En la boca', ico: '⭕', premio: 80 },
+    { id: 'boca25', ev: 'rana.boca', meta: 25, nom: 'Rey de la rana', ico: '👑', premio: 300 },
+    { id: 'ensarta50', ev: 'coca.ensarta', meta: 50, nom: 'Mano de coca', ico: '🪀', premio: 250 },
+    { id: 'maroma10', ev: 'coca.maroma', meta: 10, nom: 'Maromero', ico: '🤸', premio: 300 },
+    { id: 'saca30', ev: 'canicas.saca', meta: 30, nom: 'Tingazo fino', ico: '🔮', premio: 250 },
+    { id: 'chinchon1', ev: 'cartas.chinchon', meta: 1, nom: '¡Chinchón!', ico: '🃏', premio: 400 },
+    { id: 'cartas10', ev: 'cartas.gana', meta: 10, nom: 'As de la baraja', ico: '🂡', premio: 250 },
+    { id: 'loteria5', ev: 'loteria.canta', meta: 5, nom: 'Cantor de lotería', ico: '🎟️', premio: 250 },
     { id: 'gana10', ev: 'ganadas', meta: 10, nom: 'Ganador', ico: '🏆', premio: 200 },
     { id: 'gana100', ev: 'ganadas', meta: 100, nom: 'Leyenda de la tienda', ico: '🌟', premio: 800 },
     { id: 'racha7', ev: 'racha', meta: 7, nom: 'Una semana seguida', ico: '📅', premio: 300 },
@@ -254,7 +275,7 @@
         ['oro_rosa', 'Oro rosado', 1400, 0xf8c0b0, '', true], ['esmeralda', 'Esmeralda', 3000, 0x5ad89a, 'Verde de piedra preciosa con brillo', true]]
         .map(([id, nom, precio, color, d, metal]) => ({ id, nom, precio, color, d: d || undefined, metal: metal || undefined, css: lisa(mix(color, '#ffffff', .35), mix(color, '#000000', .12)) })),
     ] },
-    /* ---- juegos que vienen: se ven como «Próximamente» hasta que el juego esté en el menú ---- */
+    /* ---- juegos nuevos de la versión 1.3 ---- */
     { id: 'rana.rana', juego: 'rana', nom: 'La rana', items: [
       { id: 'bronce', nom: 'Rana de bronce', precio: 0, color: '#b07a3a', css: bolaDe('#b07a3a'), ico: RANA },
       { id: 'neon', nom: 'Rana neón', precio: 500, color: '#39ff6a', d: 'Brilla en la oscuridad', css: 'radial-gradient(circle at 35% 35%,#39ff6a 0 8%,transparent 9%),radial-gradient(circle,#1a1d24,#050608)', ico: RANA },
@@ -317,8 +338,10 @@
   CAT.forEach(c => { const [gratis, ...resto] = c.items; c.items = [gratis, ...resto.sort((a, b) => a.precio - b.precio)]; });      // de más barato a más caro (el gratis siempre primero)
   const TABS = [['billar', '🎱', 'Billar'], ['bolirana', '🐸', 'Bolirana'], ['bolo', '🎳', 'Bolo'], ['tejo', '🎯', 'Tejo'], ['parques', '🎲', 'Parqués'], ['domino', '🁫', 'Dominó'],
     ['rana', '⭕', 'Rana'], ['coca', '🪀', 'Coca'], ['canicas', '🔮', 'Canicas'], ['loteria', '🎟️', 'Lotería'], ['cartas', '🃏', 'Cartas']];
-  /* Un juego «existe» si está en el menú; los que vienen se ven como «Próximamente» y no se pueden comprar todavía */
-  const YA = new Set(['tejo', 'billar', 'parques', 'domino', 'bolirana', 'bolo']);
+  /* Un juego «existe» si está en el menú; los que vengan después se ven como «Próximamente» y no se pueden comprar todavía */
+  const YA = new Set(['tejo', 'billar', 'parques', 'domino', 'bolirana', 'bolo', 'rana', 'coca', 'canicas', 'loteria', 'cartas']);
+  /* las misiones del día solo salen de juegos que ya se pueden abrir */
+  const jugable = j => j === 'todos' || !(OJ.app && OJ.app.jugable) || OJ.app.jugable(j);
   const existe = j => {
     if (YA.has(j)) return true;
     const ok = (OJ.app && Array.isArray(OJ.app.juegos) && OJ.app.juegos.includes(j)) || !!document.querySelector('.card[data-j="' + j + '"]');
@@ -351,7 +374,7 @@
     P.dia = hoy; P.ads = 0; P.diarioCobrado = false; P.ruletaExtra = 0;
     const r = semillaDia(hoy + P.racha), usados = new Set(), lista = [];
     const pool = MIS.slice().sort(() => r() - 0.5);
-    for (const m of pool) { if (lista.length >= 3) break; if (usados.has(m.j)) continue; usados.add(m.j); lista.push({ id: m.id, n: 0, hecha: false, cobrada: false }); }
+    for (const m of pool) { if (lista.length >= 3) break; if (usados.has(m.j) || !jugable(m.j)) continue; usados.add(m.j); lista.push({ id: m.id, n: 0, hecha: false, cobrada: false }); }
     P.mis = lista;
     guardar(); chequearLogros();
     return true;

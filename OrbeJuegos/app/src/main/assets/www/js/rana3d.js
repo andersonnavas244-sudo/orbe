@@ -25,6 +25,7 @@
  *   v.apuntarA(id)             { angulo, fuerza, ok } para caer en esa casilla (sin efecto). Para la máquina y las pistas.
  *   v.lanzar(angulo, fuerza, efecto, cb)   anima el vuelo con la misma simulación y al terminar llama cb({ casilla, puntos, tipo, por })
  *   v.guia(angulo, fuerza, efecto)         línea de puntos del recorrido por el aire y marca donde cae;  v.guia(null) la quita
+ *   v.guiaLargo(k)             qué parte del recorrido muestra la guía (0.15..1; con menos de 1 no marca donde cae)
  *   v.brazo(fuerza, angulo)    anticipación: la mano echa la argolla hacia atrás según la fuerza (0..1);  v.brazo(null) la relaja
  *   v.mano(ver)                muestra u oculta la mano (por ejemplo cuando lanza la máquina)
  *   v.celebrar(tipo, id)       'boca' = épica (la rana brilla, salta, croa, chispas, rayos y confeti) · 'molino' · 'puente' · 'hueco'
@@ -514,14 +515,16 @@
     view.ocupado = () => !!vuelo || !!recoge || argollas.some(a => a.est === 'hunde');
     view.mano = function (ver) { manoVer = ver !== false; };
     view.brazo = function (f, ang) { cargaObj = f == null ? 0 : clamp(+f, 0, 1); if (ang != null) angObj = clamp(+ang, -0.5, 0.5); else if (f == null) angObj = 0; };
+    let guiaK = 1;      // qué parte del recorrido muestra la guía (1 = completo con la marca donde cae)
+    view.guiaLargo = function (k) { guiaK = clamp(k == null ? 1 : +k || 1, 0.15, 1); };
     view.guia = function (a, f, e2) {
       if (a == null) { guiaOn = false; puntos.forEach(m => { m.visible = false; }); aroCae.visible = false; return; }
       const r = tray({ angulo: a, fuerza: f, efecto: e2 || 0, aire: true }), n = r.pts.length / 3; guiaOn = true; angObj = clamp(a, -0.5, 0.5);
       for (let k = 0; k < NG; k++) {
-        const i = Math.min(n - 1, Math.round((k + 1) / NG * (n - 1))), m = puntos[k];
+        const i = Math.min(n - 1, Math.round((k + 1) / NG * (n - 1) * guiaK)), m = puntos[k];
         m.position.set(r.pts[i * 3], r.pts[i * 3 + 1], r.pts[i * 3 + 2]); m.visible = true; m.scale.setScalar(0.65 + 0.6 * k / NG);
       }
-      if (r.toque) { aroCae.position.set(r.toque[0], TOP + 0.004, r.toque[1]); aroCae.scale.setScalar(0.13); aroCae.material.opacity = 0.9; aroCae.visible = true; } else aroCae.visible = false;
+      if (r.toque && guiaK >= 1) { aroCae.position.set(r.toque[0], TOP + 0.004, r.toque[1]); aroCae.scale.setScalar(0.13); aroCae.material.opacity = 0.9; aroCae.visible = true; } else aroCae.visible = false;
     };
     view.lanzar = function (a, f, e2, cb) {
       if (vuelo) return false;
