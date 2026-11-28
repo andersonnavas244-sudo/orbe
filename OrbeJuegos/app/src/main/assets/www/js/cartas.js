@@ -497,6 +497,7 @@
     }
     function apostar(j, x, callado) {
       st.apuesta[j] = Math.max(1, Math.min(st.fichas[j], x | 0));
+      if (v.apuesta) v.apuesta(j, st.apuesta[j]);      // pila de fichas 3D frente al jugador
       if (!callado) { OJ.snd.ficha(); pintar(); }
       if (j === 0 && !esIA(0)) { st.fase = 'animando'; firma = ''; espera(0.2, v21Repartir); }
     }
@@ -592,6 +593,7 @@
         else aviso('Empate', 'te devuelven la apuesta', '#ffffff', 1300);
       }
       st.apuesta.fill(0);
+      if (v.apuesta) for (let j = 0; j < n; j++) v.apuesta(j, 0);
       resultado('Mano ' + st.ronda + ' · la casa: ' + (quema ? 'se pasó' : tc), filas); pintar();
       if (fuera[0] && !opt.demo) return espera(2.8, v21Fin);
       if (jugadores.every(j => fuera[j])) return espera(2.8, v21Fin);

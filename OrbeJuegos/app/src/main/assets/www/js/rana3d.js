@@ -228,7 +228,7 @@
   }
   /* Diseños: c color, metal, rough, vidrio (opacidad), brilla (luz propia) y bi (fuerza de la luz), dibujo de la textura */
   const D_RANA = {
-    bronce: { c: '#c08a3c', metal: 1, rough: 0.34, patina: 'rgba(60,120,90,', env: 1.25 },
+    bronce: { c: '#e6b04c', metal: 0.8, rough: 0.3, patina: 'rgba(60,120,90,', env: 2.0 },
     oro: { c: '#ffc53a', metal: 1, rough: 0.16, env: 1.6 },
     esmeralda: { c: '#14b866', metal: 0.25, rough: 0.05, vidrio: 0.8, brilla: 0x0a7a40, bi: 0.35, env: 2.2 },
     lava: { c: '#1d0b07', metal: 0.2, rough: 0.7, grietas: '#ff6a1a', brilla: 0xff5a1a, bi: 1.4, env: 0.6 },
@@ -246,7 +246,8 @@
   function material(tabla, sk, mapa, brillaT) {
     const d = Object.assign({}, tabla[sk.id] || (sk.color ? { c: sk.color, metal: 1, rough: 0.28, env: 1.4 } : (tabla.hierro || tabla.bronce)));
     if (sk.color) d.c = sk.color; if (sk.metal != null) d.metal = sk.metal; if (sk.rough != null) d.rough = sk.rough; if (sk.brilla != null) { d.brilla = sk.brilla; d.bi = d.bi || 0.8; }
-    const m = std({ color: mapa ? 0xffffff : d.c, map: mapa || null, metalness: d.metal, roughness: d.rough, envMapIntensity: d.env || 1.2, flatShading: !!d.facetas,
+    const m = new THREE.MeshPhysicalMaterial({ color: mapa ? 0xffffff : d.c, map: mapa || null, metalness: d.metal, roughness: d.rough, envMapIntensity: d.env || 1.2, flatShading: !!d.facetas,
+      clearcoat: d.laca != null ? d.laca : (d.metal >= 0.9 ? 0.55 : 0.35), clearcoatRoughness: 0.16,
       emissive: d.brilla || 0x000000, emissiveMap: d.brilla && brillaT ? brillaT : null, emissiveIntensity: d.brilla ? d.bi : 0 });
     if (d.vidrio) { m.transparent = true; m.opacity = d.vidrio; }
     m.userData.d = d; return m;
@@ -259,6 +260,9 @@
     const CAS = CASILLAS.map(c => Object.assign({}, c, opt.puntos && opt.puntos[c.id] != null ? { puntos: opt.puntos[c.id] } : null));
     const cas = id => CAS.find(c => c.id === id);
     const rnd = OJ.rnd, lam = o => new THREE.MeshLambertMaterial(o);
+    const laca = o => new THREE.MeshPhysicalMaterial(Object.assign({ metalness: 0, clearcoat: 0.4, clearcoatRoughness: 0.3 }, o));      // madera pintada y lacada
+    const azar = q => () => (q = q * 16807 % 2147483647) / 2147483647;      // azar propio para los detalles nuevos (no cambia la semilla de lo demás)
+    const rr = (g, x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
     OJ.semilla(77);
 
     /* ---------------- la tienda ---------------- */
@@ -283,6 +287,14 @@
       g.fillStyle = '#f2c230'; g.fillRect(0, h * .58, w, h * .02); g.fillStyle = '#123f31'; g.fillRect(0, h * .955, w, h * .045);
       for (let k = 0; k < 9000; k++) { g.fillStyle = 'rgba(70,45,20,' + (rnd() * .07).toFixed(3) + ')'; g.fillRect(rnd() * w, rnd() * h, 2 + rnd() * 5, 2 + rnd() * 5); }
       for (let k = 0; k < 14; k++) { const x = rnd() * w, y = rnd() * h * .55, r = 40 + rnd() * 90, gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(120,90,50,.13)'); gr.addColorStop(1, 'rgba(120,90,50,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r); }
+      { const r = azar(7), y0 = h * .655;
+        g.fillStyle = '#f2c230'; for (let x = 0; x < w; x += 44) { g.beginPath(); g.moveTo(x + 22, y0 - 15); g.lineTo(x + 37, y0); g.lineTo(x + 22, y0 + 15); g.lineTo(x + 7, y0); g.closePath(); g.fill(); }
+        g.fillStyle = '#b3261e'; for (let x = 0; x < w; x += 44) { g.beginPath(); g.arc(x + 22, y0, 5, 0, TAU); g.fill(); g.beginPath(); g.arc(x, y0, 3.5, 0, TAU); g.fill(); }
+        g.fillStyle = 'rgba(242,194,48,.8)'; g.fillRect(0, y0 - 27, w, 4); g.fillRect(0, y0 + 23, w, 4);
+        for (let k = 0; k < 40; k++) { const x = r() * w, y = h * (.62 + r() * .33), q = 30 + r() * 90, gr = g.createRadialGradient(x, y, 0, x, y, q); gr.addColorStop(0, k % 2 ? 'rgba(8,40,28,.22)' : 'rgba(120,190,150,.1)'); gr.addColorStop(1, 'rgba(8,40,28,0)'); g.fillStyle = gr; g.fillRect(x - q, y - q, 2 * q, 2 * q); }
+        for (let k = 0; k < 26; k++) { const x = r() * w, y = h * (.9 + r() * .05); g.fillStyle = 'rgba(210,190,150,' + (.1 + r() * .2).toFixed(2) + ')'; g.fillRect(x, y, 6 + r() * 30, 2 + r() * 4); }
+        const luz = g.createRadialGradient(w * .53, h * .5, 40, w * .53, h * .5, w * .62); luz.addColorStop(0, 'rgba(255,236,190,.2)'); luz.addColorStop(.35, 'rgba(255,236,190,.05)'); luz.addColorStop(.6, 'rgba(20,10,4,.12)'); luz.addColorStop(1, 'rgba(20,10,4,.5)'); g.fillStyle = luz; g.fillRect(0, 0, w, h);
+        const ab = g.createLinearGradient(0, h * .8, 0, h); ab.addColorStop(0, 'rgba(10,6,2,0)'); ab.addColorStop(1, 'rgba(10,6,2,.42)'); g.fillStyle = ab; g.fillRect(0, h * .8, w, h * .2); }
       g.strokeStyle = 'rgba(60,40,20,.35)'; g.lineWidth = 2; for (let k = 0; k < 5; k++) { let x = rnd() * w, y = rnd() * h * .5; g.beginPath(); g.moveTo(x, y); for (let j = 0; j < 7; j++) { x += (rnd() - .5) * 50; y += rnd() * 36; g.lineTo(x, y); } g.stroke(); }
     });
     mesh(scene, new THREE.PlaneGeometry(6, 3.2), lam({ map: paredT }), V(0, 1.6, PARED_Z), false).receiveShadow = true;
@@ -308,7 +320,15 @@
     const botG = new THREE.LatheGeometry([[0, 0], [0.034, 0], [0.036, 0.02], [0.036, 0.13], [0.03, 0.16], [0.014, 0.2], [0.013, 0.25], [0.016, 0.255], [0, 0.257]].map(a => new THREE.Vector2(a[0], a[1])), 14);
     [[0.34, 0x2e7d4a], [0.46, 0x8a4a1a], [0.57, 0xc9302c], [0.69, 0x2e7d4a], [0.8, 0xe8b33a], [0.9, 0x8a4a1a]].forEach(b => mesh(scene, botG, std({ color: b[1], roughness: 0.15, metalness: 0, transparent: true, opacity: 0.88, envMapIntensity: 1.6 }), V(b[0], 1.44, PARED_Z + 0.08), false));
     const canG = OJ.cajaRedonda(0.46, 0.3, 0.34, 0.025, 2);
-    [[-0.95, 0.15, -1.15, 0xc9302c], [-0.95, 0.46, -1.15, 0xf2b705], [0.98, 0.15, -1.1, 0x1e56c9]].forEach(c => mesh(scene, canG, lam({ color: c[3] }), V(c[0], c[1], c[2])));
+    const canT = c => tex(256, 192, (g, w, h) => {
+      g.fillStyle = c; g.fillRect(0, 0, w, h);
+      const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(255,255,255,.16)'); gr.addColorStop(.5, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,.3)'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+      g.fillStyle = 'rgba(10,5,2,.6)'; for (let i = 0; i < 6; i++) for (let j = 0; j < 2; j++) { rr(g, 12 + i * 40, 66 + j * 58, 30, 46, 6); g.fill(); }
+      rr(g, w / 2 - 46, 20, 92, 28, 12); g.fill();
+      g.fillStyle = 'rgba(255,255,255,.2)'; g.fillRect(0, 0, w, 7); g.fillRect(0, 56, w, 3); for (let i = 0; i <= 6; i++) g.fillRect(4 + i * 40, 60, 3, h - 68);
+      g.fillStyle = 'rgba(0,0,0,.32)'; g.fillRect(0, h - 9, w, 9); g.fillRect(0, 59, w, 3);
+    });
+    [[-0.95, 0.15, -1.15, '#a81f1a'], [-0.95, 0.46, -1.15, '#d99a00'], [0.98, 0.15, -1.1, '#1746a8']].forEach(c => mesh(scene, canG, lam({ map: canT(c[3]) }), V(c[0], c[1], c[2])));
     /* bombillo colgante */
     const bombX = 0.2, bombY = 2.02, bombZ = -0.75;
     mesh(scene, new THREE.CylinderGeometry(0.004, 0.004, 1.2, 5), lam({ color: 0x151515 }), V(bombX, bombY + 0.66, bombZ), false);
@@ -330,8 +350,10 @@
       if (extra) extra(g, w, h);
     });
     const marco = (g, w, h) => { g.strokeStyle = AMA; g.lineWidth = 16; g.strokeRect(26, 26, w - 52, h - 52); g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = 3; g.strokeRect(40, 40, w - 80, h - 80); };
-    const rojoM = std({ map: pintura(ROJO, marco), roughness: 0.42, metalness: 0, envMapIntensity: 0.7 });
-    const amaM = std({ map: pintura(AMA), roughness: 0.4, metalness: 0, envMapIntensity: 0.7 });
+    const rojoM = laca({ map: pintura(ROJO, marco), roughness: 0.42, envMapIntensity: 0.7 });
+    const amaM = laca({ map: pintura(AMA), roughness: 0.4, envMapIntensity: 0.7 });
+    { const st = tex(128, 128, (g, w, h) => { const gr = g.createRadialGradient(64, 64, 10, 64, 64, 64); gr.addColorStop(0, 'rgba(8,4,2,.75)'); gr.addColorStop(.6, 'rgba(8,4,2,.4)'); gr.addColorStop(1, 'rgba(8,4,2,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
+      mesh(scene, new THREE.PlaneGeometry(2 * MX + 0.75, 2 * MZ + 0.75).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: st, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), V(0, 0.004, 0), false); }
     const maderaM = std({ map: pintura('#5a3418'), roughness: 0.55, metalness: 0, envMapIntensity: 0.5 });
     const BW = 2 * MX + 0.06, BD = 2 * MZ + 0.06, BY0 = 0.34, BY1 = TOP - 0.14;
     const frenteT = tex(1024, 560, (g, w, h) => {       // el frente: casillas con su número, por donde se recogen las argollas
@@ -348,11 +370,11 @@
         g.fillStyle = '#fff3c4'; g.font = '800 ' + (String(val).length > 2 ? 76 : 88) + 'px ' + FUENTE; g.fillText(String(val), x, h * .19);
       });
     });
-    const frenteM = std({ map: frenteT, roughness: 0.42, metalness: 0, envMapIntensity: 0.7 });
+    const frenteM = laca({ map: frenteT, roughness: 0.42, envMapIntensity: 0.7 });
     mesh(scene, new THREE.BoxGeometry(BW, BY1 - BY0, BD), [rojoM, rojoM, maderaM, maderaM, rojoM, rojoM], V(0, (BY0 + BY1) / 2, 0));
     mesh(scene, new THREE.PlaneGeometry(BW, TOP + 0.012 - BY0), frenteM, V(0, (BY0 + TOP + 0.012) / 2, BD / 2 + 0.032), false).receiveShadow = true;
     mesh(scene, new THREE.BoxGeometry(BW, TOP + 0.012 - BY1, 0.03), rojoM, V(0, (BY1 + TOP + 0.012) / 2, MZ + 0.015));
-    [-1, 1].forEach(s => mesh(scene, new THREE.BoxGeometry(0.03, TOP + 0.06 - BY1, BD), amaM, V(s * (MX + 0.015), (BY1 + TOP + 0.06) / 2, 0)));
+    [-1, 1].forEach(s => mesh(scene, OJ.cajaRedonda(0.03, TOP + 0.06 - BY1, BD, 0.009, 3), amaM, V(s * (MX + 0.015), (BY1 + TOP + 0.06) / 2, 0)));
     const espT = tex(1024, 640, (g, w, h) => {
       g.fillStyle = '#f3e3b6'; g.fillRect(0, 0, w, h);
       for (let k = 0; k < 220; k++) { g.strokeStyle = 'rgba(90,55,20,' + (rnd() * .08).toFixed(3) + ')'; g.lineWidth = 1 + rnd() * 2; const y = rnd() * h; g.beginPath(); g.moveTo(0, y); g.lineTo(w, y + (rnd() - .5) * 12); g.stroke(); }
@@ -378,14 +400,16 @@
       CAS.forEach(c => {
         if (c.tipo === 'boca') return;
         const x = px(c.x, w), y = pz(c.z, h), r = (c.tipo === 'molino' ? MOL.r : c.tipo === 'puente' ? 0.04 : HR) * k;
-        const col = c.tipo === 'hueco' ? (c.puntos >= 100 ? '#ff5a4a' : c.puntos >= 50 ? AMA : '#fff3c4') : AMA;
+        const col = c.tipo === 'hueco' ? (c.puntos >= 100 ? '#ff7a62' : c.puntos >= 50 ? '#ffd23a' : '#fff3c4') : '#ffd23a';
         g.strokeStyle = col; g.lineWidth = 9; g.beginPath(); g.arc(x, y, r + 16, 0, TAU); g.stroke();
         const gr = g.createRadialGradient(x, y, r * .8, x, y, r + 34); gr.addColorStop(0, 'rgba(0,0,0,.55)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.beginPath(); g.arc(x, y, r + 34, 0, TAU); g.fill();
-        numero(String(c.puntos), x, y + r + 56, c.tipo === 'hueco' ? 62 : 68, col);
+        const tam = c.tipo === 'hueco' ? 76 : 80, ty = y + r + 62, tw = (String(c.puntos).length * .58 + .55) * tam;
+        g.fillStyle = 'rgba(6,26,15,.78)'; rr(g, x - tw / 2, ty - tam * .56, tw, tam * 1.04, 20); g.fill(); g.strokeStyle = col; g.lineWidth = 4; g.stroke();
+        numero(String(c.puntos), x, ty + 3, tam, col);
       });
       const fx = px(RANA.x, w), fy = pz(RANA.z, h);       // la sombra pintada bajo la rana y su premio
       const gr = g.createRadialGradient(fx, fy, 60, fx, fy, 0.2 * k); gr.addColorStop(0, 'rgba(0,0,0,.5)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.beginPath(); g.arc(fx, fy, 0.2 * k, 0, TAU); g.fill();
-      numero(String(cas('boca').puntos), fx, pz(RANA.z - 0.225, h), 78, '#ffd34d');
+      { const ty = pz(RANA.z - 0.222, h), tw = 250; g.fillStyle = 'rgba(6,26,15,.78)'; rr(g, fx - tw / 2, ty - 52, tw, 98, 22); g.fill(); g.strokeStyle = '#ffd34d'; g.lineWidth = 5; g.stroke(); numero(String(cas('boca').puntos), fx, ty + 3, 92, '#ffd34d'); }
       for (let i = 0; i < 900; i++) { g.fillStyle = 'rgba(230,220,180,' + (rnd() * .1).toFixed(3) + ')'; g.fillRect(rnd() * w, rnd() * h, 1 + rnd() * 5, 1 + rnd() * 2); }
     });
     const forma = new THREE.Shape(); forma.moveTo(-MX, -MZ); forma.lineTo(MX, -MZ); forma.lineTo(MX, MZ); forma.lineTo(-MX, MZ); forma.closePath();
@@ -393,7 +417,7 @@
     const tapaG = new THREE.ExtrudeGeometry(forma, { depth: 0.02, bevelEnabled: false, curveSegments: 28 });
     { const P = tapaG.attributes.position, U = tapaG.attributes.uv; for (let i = 0; i < P.count; i++) U.setXY(i, (P.getX(i) + MX) / (2 * MX), (P.getY(i) + MZ) / (2 * MZ)); }
     tapaG.rotateX(-Math.PI / 2);
-    mesh(scene, tapaG, std({ map: tapaT, roughness: 0.4, metalness: 0, envMapIntensity: 0.75 }), V(0, TOP - 0.02, 0), false).receiveShadow = true;
+    mesh(scene, tapaG, laca({ map: tapaT, roughness: 0.38, envMapIntensity: 0.85, clearcoat: 0.55, clearcoatRoughness: 0.22 }), V(0, TOP - 0.02, 0), false).receiveShadow = true;
     const tuboT = tex(8, 64, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#5a3418'); gr.addColorStop(.5, '#170c06'); gr.addColorStop(1, '#040201'); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
     mesh(scene, unir(SUELO.map(c => { const r = c.tipo === 'molino' ? MOL.r : c.tipo === 'puente' ? 0.04 : HR; return [new THREE.CylinderGeometry(r, r, 0.12, 24, 1, true), M([c.x, TOP - 0.08, c.z])]; })), new THREE.MeshBasicMaterial({ map: tuboT, side: THREE.BackSide }), null, false);
     mesh(scene, new THREE.PlaneGeometry(2 * MX, 2 * MZ).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x030201 }), V(0, TOP - 0.139, 0), false);
@@ -419,12 +443,13 @@
       if (dR.grietas) { g.strokeStyle = solo ? '#fff' : dR.grietas; g.shadowColor = dR.grietas; g.shadowBlur = solo ? 0 : 12; g.lineCap = 'round'; for (let k = 0; k < 70; k++) { let x = rnd() * w, y = rnd() * h; g.lineWidth = 2 + rnd() * 5; g.beginPath(); g.moveTo(x, y); for (let j = 0; j < 6; j++) { x += (rnd() - .5) * 110; y += (rnd() - .5) * 80; g.lineTo(x, y); } g.stroke(); } g.shadowBlur = 0; }
       if (dR.lineas) { g.strokeStyle = solo ? '#fff' : dR.lineas; g.lineWidth = 7; for (let k = 0; k < 9; k++) { const y = (k + .5) * h / 9; g.beginPath(); for (let x = 0; x <= w; x += 16) g.lineTo(x, y + Math.sin(x / w * TAU * 3 + k) * 16); g.stroke(); } for (let k = 0; k < 40; k++) { g.fillStyle = solo ? '#fff' : dR.lineas; g.beginPath(); g.arc(rnd() * w, rnd() * h, 4 + rnd() * 8, 0, TAU); g.fill(); } }
     };
-    const baseR = skR.color || dR.c || '#c08a3c';
+    const colR = skR.id === 'bronce' ? null : skR.color;      // el bronce de siempre usa el latón pulido de aquí
+    const baseR = colR || dR.c || '#c08a3c';
     const pielT = tex(1024, 1024, (g, w, h) => {
       g.fillStyle = baseR; g.fillRect(0, 0, w, h);
-      for (let k = 0; k < 2600; k++) { const x = rnd() * w, y = rnd() * h, r = 2 + rnd() * 9; g.fillStyle = k % 2 ? 'rgba(255,255,255,' + (rnd() * .1).toFixed(3) + ')' : 'rgba(0,0,0,' + (rnd() * .13).toFixed(3) + ')'; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); }
-      if (dR.patina && !skR.color) for (let k = 0; k < 150; k++) { const x = rnd() * w, y = rnd() * h, r = 14 + rnd() * 50, gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, dR.patina + (.1 + rnd() * .22).toFixed(3) + ')'); gr.addColorStop(1, dR.patina + '0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r); }
-      if (!dR.grietas && !dR.lineas) for (let k = 0; k < 60; k++) { const x = rnd() * w, y = rnd() * h, r = 20 + rnd() * 60, gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(40,18,4,.22)'); gr.addColorStop(1, 'rgba(40,18,4,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r); }
+      for (let k = 0; k < 2600; k++) { const x = rnd() * w, y = rnd() * h, r = 2 + rnd() * 9; g.fillStyle = k % 2 ? 'rgba(255,255,255,' + (rnd() * .1).toFixed(3) + ')' : 'rgba(0,0,0,' + (rnd() * .08).toFixed(3) + ')'; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); }
+      if (dR.patina && !colR) for (let k = 0; k < 150; k++) { const x = rnd() * w, y = rnd() * h, r = 14 + rnd() * 50, gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, dR.patina + (.06 + rnd() * .14).toFixed(3) + ')'); gr.addColorStop(1, dR.patina + '0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r); }
+      if (!dR.grietas && !dR.lineas) for (let k = 0; k < 60; k++) { const x = rnd() * w, y = rnd() * h, r = 20 + rnd() * 60, gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(40,18,4,.12)'); gr.addColorStop(1, 'rgba(40,18,4,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r); }
       OJ.semilla(123); dibujoRana(g, w, h, false);
     });
     const brillaRT = (dR.grietas || dR.lineas) ? tex(1024, 1024, (g, w, h) => { g.fillStyle = '#000'; g.fillRect(0, 0, w, h); OJ.semilla(123); dibujoRana(g, w, h, true); }) : null;
@@ -442,20 +467,30 @@
       for (let k = 0; k < 3; k++) e(0.006, 0.0055, 0.018, [s * 0.066 + (k - 1) * 0.014, 0.02, 0.124 - Math.abs(k - 1) * 0.004], [0, (k - 1) * 0.4, 0], 8);
       e(0.03, 0.028, 0.03, [s * 0.048, 0.23, -0.012], null, 20); e(0.014, 0.011, 0.085, [s * 0.062, 0.168, -0.07], [-0.42, s * 0.15, 0], 10);
     });
+    const Mq = (p, dir) => new THREE.Matrix4().compose(V(p[0], p[1], p[2]), new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), V(dir[0], dir[1], dir[2]).normalize()), V(1, 1, 1));
+    [-1, 1].forEach(s => {
+      rp.push([new THREE.SphereGeometry(0.0212, 22, 9, 0, TAU, 0, 1.12), Mq([s * 0.051, 0.238, 0.004], [-s * 0.2, 0.75, -0.62])]);          // párpado
+    });
+    for (let k = 0; k < 16; k++) { const q = azar(k * 7 + 3), a = -2.4 + q() * 4.8, b = 0.25 + q() * 0.9, rw = 0.004 + q() * 0.005;      // verrugas del lomo
+      const ly = Math.cos(b) * 0.083, lz = -Math.cos(a) * Math.sin(b) * 0.116;
+      rp.push([esf(rw, rw * 0.7, rw, 8), M([Math.sin(a) * Math.sin(b) * 0.097, 0.094 + ly * 0.913 + lz * 0.408, -0.04 - ly * 0.408 + lz * 0.913])]); }
     const BL = [0, 0.2, 0.07], BROT = [Math.atan2(NZ, NY), 0, 0], BESC = [1, 1, BOCA.ay / BOCA.ax], lat = a => new THREE.LatheGeometry(a.map(q => new THREE.Vector2(q[0], q[1])), 44);
     rp.push([lat([[0.03, -0.11], [0.048, -0.07], [0.062, -0.03], [0.069, -0.004], [0.071, 0.004], [0.067, 0.009], [0.061, 0.006]]), M(BL, BROT, BESC)], [new THREE.TorusGeometry(0.067, 0.0075, 10, 48), M(BL, [BROT[0] + Math.PI / 2, 0, 0], [1, BESC[2], 1])]);
     const ranaM = mesh(ranaG, unir(rp), pielM);
     const bocaM = std({ color: 0x4a0f0c, roughness: 0.55, metalness: 0.25, emissive: 0xff7a1e, emissiveIntensity: 0, side: THREE.DoubleSide, envMapIntensity: 0.6 });
     mesh(ranaG, unir([[lat([[0.062, 0.005], [0.052, -0.018], [0.034, -0.052], [0.014, -0.078], [0, -0.084]]), M(BL, BROT, BESC)]]), bocaM, null, false);
     const ojoM = std({ color: 0x080808, roughness: 0.04, metalness: 0.3, envMapIntensity: 2.2, emissive: pielD.brilla || 0x000000, emissiveIntensity: pielD.brilla ? 0.9 : 0 });
-    mesh(ranaG, unir([-1, 1].map(s => [new THREE.SphereGeometry(0.0185, 20, 14), M([s * 0.051, 0.238, 0.004])])), ojoM);
+    const ojoDir = s => [s * 0.36, 0.44, 0.82];
+    mesh(ranaG, unir([-1, 1].map(s => [new THREE.SphereGeometry(0.0185, 24, 16), M([s * 0.051, 0.238, 0.004])]).concat([-1, 1].map(s => [new THREE.SphereGeometry(0.0195, 16, 4, 0, TAU, 0, 0.3), Mq([s * 0.051, 0.238, 0.004], ojoDir(s))]))), ojoM);
+    const irisM = std({ color: 0xffc23a, metalness: 1, roughness: 0.2, envMapIntensity: 1.9, emissive: pielD.brilla || 0x4a2c00, emissiveIntensity: pielD.brilla ? 0.9 : 0.55 });
+    mesh(ranaG, unir([-1, 1].map(s => [new THREE.SphereGeometry(0.019, 24, 6, 0, TAU, 0, 0.66), Mq([s * 0.051, 0.238, 0.004], ojoDir(s))])), irisM, null, false);
     const ranaLuz = sprite(scene, 0xffc24a, V(RANA.x, TOP + 0.17, RANA.z + 0.02), 0.9, 0, true);
     const rayosT = tex(512, 512, (g, w) => { g.translate(w / 2, w / 2); for (let k = 0; k < 14; k++) { g.rotate(TAU / 14); const gr = g.createLinearGradient(0, 0, w / 2, 0); gr.addColorStop(0, 'rgba(255,240,190,.9)'); gr.addColorStop(1, 'rgba(255,220,120,0)'); g.fillStyle = gr; g.beginPath(); g.moveTo(0, 0); g.lineTo(w / 2, -(k % 2 ? 10 : 22)); g.lineTo(w / 2, k % 2 ? 10 : 22); g.fill(); } });
     const rayos = mesh(scene, new THREE.PlaneGeometry(1.5, 1.5), new THREE.MeshBasicMaterial({ map: rayosT, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }), V(RANA.x, TOP + 0.2, RANA.z - 0.12), false);
     rayos.visible = false;
 
     /* ---------------- argollas, mano y guía ---------------- */
-    const skA = estilo('rana.argollas', opt.argollas), argM = material(D_ARG, skA), argG = new THREE.TorusGeometry(AR, AT, 12, argM.flatShading ? 14 : 36).rotateX(Math.PI / 2);
+    const skA = estilo('rana.argollas', opt.argollas), argM = material(D_ARG, skA), argG = new THREE.TorusGeometry(AR, AT, argM.flatShading ? 8 : 18, argM.flatShading ? 14 : 56).rotateX(Math.PI / 2);
     const argollas = []; for (let k = 0; k < 10; k++) { const m = mesh(scene, argG, argM, V(0, -5, 0)); m.visible = false; argollas.push({ m, est: 'libre', t: 0, de: V(0, 0, 0), n: 0 }); }
     if (skA.id === 'arcoiris') argollas.forEach((a, k) => { a.m.material = argM.clone(); a.m.material.color.setHSL(k / 6 % 1, 1, 0.45); });
     let orden = 0;

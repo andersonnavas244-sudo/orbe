@@ -39,7 +39,7 @@
   const SEP = 0.06, GROS = 0.3, RADIO = 0.07;                 // separación entre fichas, grosor y radio del canto (la ficha mide 1 x 2)
   const FOV = 30, DIST = 10 / Math.tan(FOV * Math.PI / 360);  // a esa distancia la pantalla abarca 20 unidades de alto
   const INCL = 0.13;                                          // inclinación de la cámara (rad): casi cenital, lo justo para ver el canto
-  const T_VUELO = 0.4, T_REBOTE = 0.15, REPISA = 0.5;         // la repisa de la mano sobresale 0.5 del paño
+  const T_VUELO = 0.4, T_DESLIZA = 0.13, T_REBOTE = 0.17, DESLIZA = 0.55, REPISA = 0.5;      // la ficha cae a medio cuerpo de su sitio, se desliza y golpea; la repisa de la mano sobresale 0.5 del paño
   const EJE_Y = V(0, 1, 0), DOS_PI = Math.PI * 2;
   const rr = (g, x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
   const disco = (g, x, y, r) => { g.beginPath(); g.arc(x, y, r, 0, DOS_PI); g.fill(); };
@@ -62,20 +62,28 @@
   }
 
   /* ---------------- texturas ---------------- */
-  function punto(g, x, y, r) {            // punto negro hundido: filo claro, borde en sombra y fondo más oscuro hacia la orilla
-    g.fillStyle = 'rgba(255,255,255,.9)'; disco(g, x, y, r + 2.8);
-    g.fillStyle = 'rgba(60,44,22,.7)'; disco(g, x, y, r + 1.3);
-    const gr = g.createRadialGradient(x, y, r * 0.1, x, y, r); gr.addColorStop(0, '#111113'); gr.addColorStop(0.6, '#060607'); gr.addColorStop(1, '#000000');
+  function punto(g, x, y, r) {            // punto negro hundido: la luz viene de arriba a la izquierda, así que el filo de abajo brilla y el de arriba queda en sombra
+    g.fillStyle = 'rgba(255,255,255,.95)'; disco(g, x + 1.3, y + 1.6, r + 2.4);
+    g.fillStyle = 'rgba(70,50,24,.6)'; disco(g, x - 0.9, y - 1.1, r + 1.9);
+    g.fillStyle = '#000000'; disco(g, x, y, r + 0.4);
+    const gr = g.createRadialGradient(x + r * 0.28, y + r * 0.34, r * 0.05, x, y, r); gr.addColorStop(0, '#34343a'); gr.addColorStop(0.45, '#141417'); gr.addColorStop(1, '#020203');
     g.fillStyle = gr; disco(g, x, y, r);
+    g.fillStyle = 'rgba(255,255,255,.16)'; g.beginPath(); g.ellipse(x + r * 0.3, y + r * 0.42, r * 0.42, r * 0.2, -0.6, 0, DOS_PI); g.fill();
   }
   const pintaCara = (a, b) => (g, w, h) => {
-    const gr = g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#fcf7ea'); gr.addColorStop(0.5, '#f7f0df'); gr.addColorStop(1, '#f0e7d1');
+    const gr = g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#fdf6e4'); gr.addColorStop(0.5, '#f5ead2'); gr.addColorStop(1, '#e9dbbb');
     g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    for (let k = 0; k < 7; k++) {         // nubes suaves de la resina
+      const x = OJ.rnd() * w, y = OJ.rnd() * h, r = 50 + OJ.rnd() * 90, nb = g.createRadialGradient(x, y, 0, x, y, r);
+      nb.addColorStop(0, k % 2 ? 'rgba(255,255,255,.3)' : 'rgba(196,160,104,.1)'); nb.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = nb; g.fillRect(x - r, y - r, r * 2, r * 2);
+    }
     for (let k = 0; k < 30; k++) {        // veta fina del marfil
       const x = OJ.rnd() * w; g.strokeStyle = 'rgba(150,116,66,' + (0.02 + OJ.rnd() * 0.035).toFixed(3) + ')'; g.lineWidth = 0.6 + OJ.rnd() * 1.6;
       g.beginPath(); g.moveTo(x, 0); g.bezierCurveTo(x + (OJ.rnd() - .5) * 28, h * .33, x + (OJ.rnd() - .5) * 28, h * .66, x + (OJ.rnd() - .5) * 18, h); g.stroke();
     }
-    for (let i = 0; i < 9; i++) { g.strokeStyle = 'rgba(120,90,46,0.02)'; g.lineWidth = 6 + i * 5; g.strokeRect(0, 0, w, h); }   // la orilla un poco más oscura
+    for (let i = 0; i < 9; i++) { g.strokeStyle = 'rgba(120,90,46,0.024)'; g.lineWidth = 6 + i * 5; g.strokeRect(0, 0, w, h); }   // la orilla un poco más oscura
+    g.lineWidth = 3; g.strokeStyle = 'rgba(126,96,50,.2)'; rr(g, 8.5, 8.5, w - 14, h - 14, 15); g.stroke();       // canto pulido: sombra abajo a la derecha…
+    g.strokeStyle = 'rgba(255,255,255,.85)'; rr(g, 5.5, 5.5, w - 14, h - 14, 15); g.stroke();                       // …y brillo arriba a la izquierda
     const y = h / 2;                      // ranura central
     g.fillStyle = 'rgba(255,255,255,.8)'; rr(g, w * .12 - 2, y - 6, w * .76 + 4, 12, 6); g.fill();
     const gl = g.createLinearGradient(0, y - 4, 0, y + 4); gl.addColorStop(0, '#050403'); gl.addColorStop(0.5, '#1c1814'); gl.addColorStop(1, '#050403');
@@ -115,6 +123,12 @@
     const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#2c190d'); gr.addColorStop(0.5, '#1f1108'); gr.addColorStop(1, '#2a180c');
     g.fillStyle = gr; g.fillRect(0, 0, w, h);
     for (let k = 0; k < 420; k++) { g.fillStyle = k % 3 ? 'rgba(8,3,0,' + (0.05 + OJ.rnd() * 0.16).toFixed(3) + ')' : 'rgba(205,135,70,' + (0.02 + OJ.rnd() * 0.06).toFixed(3) + ')'; g.fillRect(OJ.rnd() * w - 60, OJ.rnd() * h, 50 + OJ.rnd() * 320, 1 + OJ.rnd() * 2.6); }
+    for (let k = 0; k < 46; k++) {        // vetas largas y onduladas (empatan por los lados)
+      const y0 = OJ.rnd() * h, amp = 1.5 + OJ.rnd() * 5, f = 1 + (OJ.rnd() * 2 | 0), fa = OJ.rnd() * 6.3, clara = k % 4 === 0;
+      g.strokeStyle = clara ? 'rgba(214,140,78,' + (0.03 + OJ.rnd() * 0.05).toFixed(3) + ')' : 'rgba(6,2,0,' + (0.12 + OJ.rnd() * 0.25).toFixed(3) + ')'; g.lineWidth = 0.7 + OJ.rnd() * 2.2; g.beginPath();
+      for (let x = 0; x <= w; x += 16) { const y = y0 + Math.sin(x / w * DOS_PI * f + fa) * amp; if (x) g.lineTo(x, y); else g.moveTo(x, y); }
+      g.stroke();
+    }
   };
 
   OJ.Domino3D = function (opt) {
@@ -149,13 +163,15 @@
     }
     const pano = new THREE.Mesh(panoG, std({ map: panoT, roughness: 1, metalness: 0, envMapIntensity: 0.12, vertexColors: true })); pano.receiveShadow = true; scene.add(pano);
     const maderaT = tex(512, 512, pintaMadera, 8, 2.4);
-    const maderaM = std({ map: maderaT, roughness: 0.5, metalness: 0, envMapIntensity: 0.16 });
+    const maderaM = std({ map: maderaT, roughness: 0.4, metalness: 0, envMapIntensity: 0.26 });
     const tablaG = cajaSuave(48, REPISA, 12, 0.16);
     const repisa = new THREE.Mesh(tablaG, maderaM); repisa.castShadow = true; repisa.receiveShadow = true; scene.add(repisa);
     const baranda = new THREE.Mesh(tablaG, maderaM); baranda.castShadow = true; baranda.receiveShadow = true; scene.add(baranda);
-    const oroM = std({ color: 0xe0ad4a, metalness: 1, roughness: 0.3, envMapIntensity: 1.3 });
-    const fileteG = new THREE.BoxGeometry(48, 0.04, 0.09);
-    const filete1 = new THREE.Mesh(fileteG, oroM), filete2 = new THREE.Mesh(fileteG, oroM); scene.add(filete1); scene.add(filete2);
+    /* filete de latón: una media caña gruesa y una línea fina (el latón no debe verse blanco bajo la lámpara) */
+    const oroM = std({ color: 0xc9902e, metalness: 1, roughness: 0.46, envMapIntensity: 0.62 });
+    const fileteG = new THREE.CylinderGeometry(0.055, 0.055, 48, 10, 1, false, 0, Math.PI).rotateZ(Math.PI / 2), filete3G = new THREE.BoxGeometry(48, 0.03, 0.035);
+    const filete1 = new THREE.Mesh(fileteG, oroM), filete2 = new THREE.Mesh(fileteG, oroM), filete3 = new THREE.Mesh(filete3G, oroM), filete4 = new THREE.Mesh(filete3G, oroM);
+    [filete1, filete2, filete3, filete4].forEach(m => scene.add(m));
     /* sombra pegada al paño junto a la repisa y la baranda (da relieve aunque el celular apague las sombras) */
     const bordeT = tex(8, 64, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(0,0,0,.72)'); gr.addColorStop(0.35, 'rgba(0,0,0,.3)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
     const GQ = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
@@ -166,18 +182,18 @@
     const G = cajaSuave(1, GROS, 2, RADIO);
     const GP = new THREE.PlaneGeometry(1.6, 256 / 208 * 2).rotateX(-Math.PI / 2);         // plano de halos y sombras: la ficha ocupa el centro
     const domSk = OJ.prog && OJ.prog.estilo('domino.fichas'), tinte = domSk && domSk.id !== 'marfil' ? new THREE.Color(domSk.color).lerp(new THREE.Color(0xffffff), 0.25) : null;      // fichas de la tienda
-    const marfil = std({ color: (domSk && domSk.color) || 0xf1e9d5, roughness: domSk && domSk.metal ? 0.25 : 0.4, metalness: domSk && domSk.metal ? 0.6 : 0, envMapIntensity: domSk && domSk.metal ? 1.2 : 0.4 });
+    const marfil = std({ color: (domSk && domSk.color) || 0xf1e9d5, roughness: domSk && domSk.metal ? 0.25 : 0.3, metalness: domSk && domSk.metal ? 0.6 : 0, envMapIntensity: domSk && domSk.metal ? 1.2 : 0.6 });
     const marfilG = guarda(std({ color: 0x6a6865, roughness: 0.7, metalness: 0, envMapIntensity: 0.1 }));
-    const dorsoT = tex(256, 512, pintaDorso), dorsoM = std({ map: dorsoT, roughness: 0.45, metalness: 0, envMapIntensity: 0.14 });
+    const dorsoT = tex(256, 512, pintaDorso), dorsoM = std({ map: dorsoT, bumpMap: dorsoT, bumpScale: 0.012, roughness: 0.4, metalness: 0, envMapIntensity: 0.2 });
     const matsDorso = [marfil, marfil, marfil, dorsoM, marfil, marfil];
     const caras = {}, matsN = {}, matsG = {};
     function mats(f, gris) {              // un material por cara de ficha, en caché (y su versión gris para las que no se pueden jugar)
       const k = f[0] + '-' + f[1];
-      if (!caras[k]) { caras[k] = guarda(tex(256, 512, pintaCara(f[0], f[1]))); matsN[k] = [marfil, marfil, guarda(std(Object.assign({ map: caras[k], roughness: 0.5, metalness: 0, envMapIntensity: 0.1 }, tinte ? { color: tinte } : {}))), dorsoM, marfil, marfil]; }
-      if (gris && !matsG[k]) matsG[k] = [marfilG, marfilG, guarda(std({ map: caras[k], color: 0x6f6d6a, roughness: 0.7, metalness: 0, envMapIntensity: 0.05 })), dorsoM, marfilG, marfilG];
+      if (!caras[k]) { caras[k] = guarda(tex(256, 512, pintaCara(f[0], f[1]))); matsN[k] = [marfil, marfil, guarda(std(Object.assign({ map: caras[k], bumpMap: caras[k], bumpScale: 0.022, roughness: 0.4, metalness: 0, envMapIntensity: 0.16 }, tinte ? { color: tinte } : {}))), dorsoM, marfil, marfil]; }
+      if (gris && !matsG[k]) matsG[k] = [marfilG, marfilG, guarda(std({ map: caras[k], bumpMap: caras[k], bumpScale: 0.022, color: 0x6f6d6a, roughness: 0.7, metalness: 0, envMapIntensity: 0.05 })), dorsoM, marfilG, marfilG];
       return gris ? matsG[k] : matsN[k];
     }
-    const sombraT = tex(128, 256, (g, w, h) => { g.shadowColor = 'rgba(0,0,0,.95)'; g.shadowBlur = 20; g.fillStyle = 'rgba(0,0,0,.8)'; rr(g, 27, 27, w - 54, h - 54, 10); g.fill(); });
+    const sombraT = tex(128, 256, (g, w, h) => { g.shadowColor = 'rgba(0,0,0,.95)'; g.shadowBlur = 20; g.fillStyle = 'rgba(0,0,0,.8)'; rr(g, 27, 27, w - 54, h - 54, 10); g.fill(); g.shadowBlur = 7; g.fillStyle = 'rgba(0,0,0,.55)'; rr(g, 22, 22, w - 44, h - 44, 10); g.fill(); });      // penumbra ancha + sombra de contacto pegada al canto
     const aroT = tex(128, 256, (g, w, h) => {
       g.shadowColor = '#fff'; g.shadowBlur = 13; g.strokeStyle = '#fff'; g.lineWidth = 5; rr(g, 24, 24, w - 48, h - 48, 9); g.stroke(); g.stroke();
       g.shadowBlur = 0; g.fillStyle = 'rgba(255,255,255,.2)'; rr(g, 24, 24, w - 48, h - 48, 9); g.fill();
@@ -187,7 +203,7 @@
     const sombraM = new THREE.MeshBasicMaterial({ map: sombraT, transparent: true, opacity: 0.62, depthWrite: false, side: THREE.DoubleSide });
     const brillo = (t, color, op) => new THREE.MeshBasicMaterial({ map: t, color, transparent: true, opacity: op, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
     const brilloManoM = guarda(brillo(aroT, 0xffc84a, 0.8));
-    [panoG, tablaG, fileteG, GQ, G, GP, marfil, dorsoT, dorsoM, sombraT, aroT, luzT, sombraM, bordeM, maderaM, oroM].forEach(guarda);
+    [panoG, tablaG, fileteG, filete3G, GQ, G, GP, marfil, dorsoT, dorsoM, sombraT, aroT, luzT, sombraM, bordeM, maderaM, oroM].forEach(guarda);
     /* ficha tumbada: eje largo en z local, mitad "a" hacia -z y "b" hacia +z, cara hacia +y; bocaAbajo = con el dorso a la vista */
     function nuevaFicha(f, bocaAbajo) {
       const m = new THREE.Mesh(G, f ? mats(f, false) : matsDorso); m.castShadow = true; m.receiveShadow = true;
@@ -213,7 +229,7 @@
       pano.scale.set(mx * 2.5, 1, (e2.z - e0.z) * 1.25); pano.position.set(0, 0, (e0.z + e2.z) / 2); panoT.repeat.set(pano.scale.x / 3.1, pano.scale.z / 3.1);
       const zr = P(0.5, F.repisa, REPISA).z, zb = P(0.5, F.baranda, REPISA).z;
       repisa.position.set(0, REPISA / 2, zr + 6); baranda.position.set(0, REPISA / 2, zb - 6);
-      filete1.position.set(0, REPISA + 0.012, zr + 0.3); filete2.position.set(0, REPISA + 0.012, zb - 0.3);
+      filete1.position.set(0, REPISA, zr + 0.3); filete2.position.set(0, REPISA, zb - 0.3); filete3.position.set(0, REPISA, zr + 0.5); filete4.position.set(0, REPISA, zb - 0.5);
       sombraAb.scale.set(mx * 2.5, 1, -1.1); sombraAb.position.set(0, 0.01, zr - 0.5); sombraArr.scale.set(mx * 2.5, 1, 1.5); sombraArr.position.set(0, 0.01, zb + 0.7);
       // zona de la cadena: el mayor rectángulo recto dentro del trapecio que se ve
       const a = P(F.zx0, F.zy0), b = P(F.zx1, F.zy0), c = P(F.zx0, F.zy1), d = P(F.zx1, F.zy1), bp = P(F.zx1Pozo, F.zy0), dp = P(F.zx1Pozo, F.zy1), Z = L.zona;
@@ -387,7 +403,7 @@
       m.userData.sombra.visible = false;
       cadena.push({ m, f: [f[0], f[1]], ang, x: s.x, z: s.z, hx: s.hx, hz: s.hz }); marcas.forEach(k => { k.visible = false; });
       encuadrar();
-      anims.push({ tipo: 0, m, t: 0, p0: m.position.clone(), q0: m.quaternion.clone(), q1: qFin(ang), e0: m.scale.x, lx: s.x, lz: s.z, giro: (cadena.length % 2 ? 1 : -1) * Math.PI, toco: false, cb });
+      anims.push({ tipo: 0, m, t: 0, p0: m.position.clone(), q0: m.quaternion.clone(), q1: qFin(ang), e0: m.scale.x, lx: s.x, lz: s.z, sx: (s.ox || 0) * DESLIZA, sz: (s.oz || 0) * DESLIZA, giro: (cadena.length % 2 ? 1 : -1) * Math.PI, toco: false, choco: false, cb });
     };
     view.robar = function (j, cb) {
       const m = nuevaFicha(null, true), e = L.pozoEsc; m.userData.sombra.visible = false;
@@ -466,15 +482,18 @@
         const a = anims[i], m = a.m; a.t += dt;
         if (a.tipo === 0) {               // ficha que va a la mesa: vuela girando, cae y rebota
           const u = Math.min(a.t / T_VUELO, 1), e = 1 - Math.pow(1 - u, 2.4);
-          tmp.set(a.lx * gS + gX, GROS / 2 * gS, a.lz * gS + gZ);
+          tmp.set((a.lx + a.sx) * gS + gX, GROS / 2 * gS, (a.lz + a.sz) * gS + gZ);
           m.position.lerpVectors(a.p0, tmp, e); m.position.y += 4 * u * (1 - u) * 1.3;
           m.scale.setScalar(a.e0 + (gS - a.e0) * e);
           m.quaternion.copy(a.q0).slerp(a.q1, e); if (u < 1) m.quaternion.premultiply(qT.setFromAxisAngle(EJE_Y, (1 - e) * a.giro));
           if (u >= 1) {
-            if (!a.toco) { a.toco = true; m.userData.sombra.visible = true; destellar(m); OJ.snd.ficha(); OJ.vib(18); }
-            const r = (a.t - T_VUELO) / T_REBOTE;
-            if (r < 1) { m.position.y += Math.sin(r * Math.PI) * 0.2 * gS; m.rotation.z += Math.sin(r * Math.PI) * 0.05 * (a.giro > 0 ? 1 : -1); }
-            else { cadenaG.add(m); m.position.set(a.lx, GROS / 2, a.lz); m.quaternion.copy(a.q1); m.scale.setScalar(1); anims.splice(i, 1); if (a.cb) a.cb(); }
+            const desliza = a.sx || a.sz ? T_DESLIZA : 0, d = desliza ? clamp((a.t - T_VUELO) / desliza, 0, 1) : 1;
+            if (!a.toco) { a.toco = true; m.userData.sombra.visible = true; if (desliza) OJ.snd.toque(); }
+            if (d >= 1 && !a.choco) { a.choco = true; destellar(m); OJ.snd.ficha(); OJ.vib(18); }
+            const r = (a.t - T_VUELO - desliza) / T_REBOTE, k = r > 0 && r < 1 ? Math.sin(r * Math.PI) * (1 - r) : 0, q = (1 - d * d) + k * 0.09;      // q: cuánto le falta para tocar (el golpe la devuelve un pelo)
+            m.quaternion.copy(a.q1);
+            if (r < 1) { m.position.set((a.lx + a.sx * q) * gS + gX, (GROS / 2 + k * 0.1) * gS, (a.lz + a.sz * q) * gS + gZ); if (k) m.rotateX(k * 0.07); }
+            else { cadenaG.add(m); m.position.set(a.lx, GROS / 2, a.lz); m.scale.setScalar(1); anims.splice(i, 1); if (a.cb) a.cb(); }
           }
         } else {                          // ficha robada: se desliza de espaldas desde el pozo
           const u = Math.min(a.t / 0.36, 1), e = u * u * (3 - 2 * u);

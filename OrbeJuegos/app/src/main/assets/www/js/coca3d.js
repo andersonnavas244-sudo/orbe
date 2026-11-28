@@ -23,7 +23,8 @@
  *   v.soltar(cb)            la coca se sale del palo y vuelve a quedar colgando, lista para otro tirón
  *   v.brazo(fuerza)         anticipación: la mano baja según la fuerza (0..1) antes del tirón;  v.brazo(null) la relaja
  *   v.guia(fuerza, vueltas) línea de puntos hasta donde va a subir la coca y aro en ese punto (verde si ensartaría);  v.guia(null) la quita
- *   v.celebrar(tipo)        'ensarta' (chispas y aro de luz en la punta) · 'maroma' (más chispas) · 'gana' (lluvia de papelitos)
+ *   v.celebrar(tipo)        'ensarta' (chispas, rayos y aro de luz en la punta) · 'maroma' (más chispas) · 'gana' (lluvia de papelitos)
+ *                           La vista cuenta sola las ensartadas seguidas (se reinicia al fallar) y celebra cada una un poco más: es el combo.
  *   v.ocupado()             true mientras hay un tirón o una animación en curso
  *   v.puesta()              true si la coca está ensartada en el palo
  *   v.CONST                 medidas: { L (pita), R (radio de la coca), F0 (fuerza de referencia), TOL_X, TOL_ANG }
@@ -116,10 +117,18 @@
     for (let k = 0; k < n; k++) { g.strokeStyle = (k % 3 ? 'rgba(70,35,8,' : 'rgba(255,225,170,') + (0.05 + rnd() * 0.14).toFixed(3) + ')'; g.lineWidth = 1 + rnd() * 3; const x = rnd() * w; g.beginPath(); g.moveTo(x, 0); g.bezierCurveTo(x + (rnd() - .5) * 30, h * .3, x + (rnd() - .5) * 30, h * .7, x + (rnd() - .5) * 20, h); g.stroke(); }
   };
   const banda = (g, w, h, y0, y1, col) => { g.fillStyle = col; g.fillRect(0, h * y0, w, h * (y1 - y0)); };
+  const surco = (g, w, h, y, a) => { g.fillStyle = 'rgba(52,24,6,' + (a || .6) + ')'; g.fillRect(0, h * y - 2, w, 4); g.fillStyle = 'rgba(255,232,190,.35)'; g.fillRect(0, h * y + 2, w, 1.5); };      // raya que deja la gubia en el torno
+  const poros = (g, w, h, n) => { const rnd = OJ.rnd; for (let k = 0; k < n; k++) { g.fillStyle = 'rgba(60,28,6,' + (0.1 + rnd() * 0.2).toFixed(3) + ')'; g.fillRect(rnd() * w, rnd() * h, 1, 3 + rnd() * 9); } };
 
   /* Diseños de la coca: dibujo de la textura (arriba del lienzo = el lado de la pita; abajo = la boca) y material */
   const DIS = {
-    madera: { metal: 0, rough: 0.34, env: 0.9, dib(g, w, h) { veta(g, w, h, '#c8935a', 160); banda(g, w, h, .22, .3, '#b3261e'); banda(g, w, h, .3, .335, '#f2b705'); banda(g, w, h, .56, .59, '#f2b705'); banda(g, w, h, .59, .67, '#1f6b47'); banda(g, w, h, .9, 1, '#7a4a22'); } },
+    madera: { metal: 0, rough: 0.42, env: 0.8, dib(g, w, h) {
+      veta(g, w, h, '#c38a50', 220); poros(g, w, h, 1400);
+      banda(g, w, h, .22, .3, '#b3261e'); banda(g, w, h, .3, .335, '#f2b705'); banda(g, w, h, .56, .59, '#f2b705'); banda(g, w, h, .59, .67, '#1f6b47'); banda(g, w, h, .9, 1, '#7a4a22');
+      for (let k = 0; k < 16; k++) { g.fillStyle = '#f7e3a0'; g.beginPath(); g.arc((k + .5) * w / 16, h * .26, w * .0075, 0, TAU); g.fill(); g.fillStyle = '#f2d06a'; g.beginPath(); const x = (k + .5) * w / 16, y = h * .63, q = w * .011; g.moveTo(x, y - q * 1.5); g.lineTo(x + q, y); g.lineTo(x, y + q * 1.5); g.lineTo(x - q, y); g.fill(); }
+      [.215, .338, .445, .555, .675, .79, .895].forEach(y => surco(g, w, h, y));
+      const br = g.createLinearGradient(0, 0, 0, h); br.addColorStop(0, 'rgba(60,25,5,.22)'); br.addColorStop(.35, 'rgba(255,230,180,.08)'); br.addColorStop(1, 'rgba(60,25,5,.25)'); g.fillStyle = br; g.fillRect(0, 0, w, h);
+    } },
     roja: { metal: 0.1, rough: 0.12, env: 1.5, dib(g, w, h) { g.fillStyle = '#c62828'; g.fillRect(0, 0, w, h); banda(g, w, h, .26, .3, '#fff3c4'); banda(g, w, h, .62, .66, '#fff3c4'); banda(g, w, h, .92, 1, '#7a1414'); for (let k = 0; k < 12; k++) { g.fillStyle = '#ffd34d'; g.beginPath(); g.arc((k + .5) * w / 12, h * .46, w * .016, 0, TAU); g.fill(); } } },
     tricolor: { metal: 0.05, rough: 0.16, env: 1.3, dib(g, w, h) { banda(g, w, h, 0, .5, '#f5cc10'); banda(g, w, h, .5, .75, '#0c3b93'); banda(g, w, h, .75, 1, '#cf142b'); } },
     oro: { metal: 1, rough: 0.14, env: 1.8, dib(g, w, h) { g.fillStyle = '#ffc93c'; g.fillRect(0, 0, w, h); banda(g, w, h, .27, .3, '#b8801a'); banda(g, w, h, .62, .65, '#b8801a'); for (let k = 0; k < 16; k++) { g.fillStyle = '#fff0a8'; g.beginPath(); const x = (k + .5) * w / 16, y = h * .46; g.moveTo(x, y - h * .05); g.lineTo(x + w * .014, y); g.lineTo(x, y + h * .05); g.lineTo(x - w * .014, y); g.fill(); } } },
@@ -159,6 +168,7 @@
       while (x < w) {
         const cw = 230 + rnd() * 150, ch = 250 + rnd() * 130, y = base - ch, c = zoc[k % zoc.length];
         g.fillStyle = cols[k % cols.length]; g.fillRect(x, y, cw, ch); g.fillStyle = c; g.fillRect(x, base - 58, cw, 58);
+        { const sm = g.createLinearGradient(0, y, 0, base); sm.addColorStop(0, 'rgba(90,60,30,.16)'); sm.addColorStop(.25, 'rgba(255,255,255,.05)'); sm.addColorStop(1, 'rgba(90,60,30,.2)'); g.fillStyle = sm; g.fillRect(x, y, cw, ch); g.fillStyle = 'rgba(60,35,15,.16)'; g.fillRect(x + cw - 10, y, 10, ch); }      // la pared tiene volumen: sombra del alero, base más oscura y la esquina
         g.fillStyle = '#b5532c'; g.beginPath(); g.moveTo(x - 18, y + 8); g.lineTo(x + 14, y - 46); g.lineTo(x + cw - 14, y - 46); g.lineTo(x + cw + 18, y + 8); g.fill();
         g.strokeStyle = 'rgba(90,30,10,.45)'; g.lineWidth = 3; for (let j = 0; j < cw; j += 16) { g.beginPath(); g.moveTo(x + j, y + 8); g.lineTo(x + 14 + j * (cw - 28) / cw, y - 46); g.stroke(); }
         g.fillStyle = 'rgba(0,0,0,.14)'; g.fillRect(x, y + 8, cw, 16);
@@ -170,10 +180,26 @@
       const tx = w * .2; g.fillStyle = '#fdf9ee'; g.fillRect(tx - 70, base - 620, 140, 620); g.fillStyle = '#b5532c'; g.beginPath(); g.moveTo(tx - 86, base - 620); g.lineTo(tx, base - 760); g.lineTo(tx + 86, base - 620); g.fill();
       g.fillStyle = '#3a2412'; g.beginPath(); g.moveTo(tx - 30, base - 500); g.lineTo(tx - 30, base - 560); g.arc(tx, base - 560, 30, Math.PI, 0); g.lineTo(tx + 30, base - 500); g.fill(); g.fillStyle = '#d9a23a'; g.beginPath(); g.arc(tx, base - 530, 18, Math.PI, 0); g.fillRect(tx - 18, base - 530, 36, 12); g.fill();
       /* árboles y piso de la plaza */
-      [[.07, 1], [.44, .8], [.63, 1.1], [.93, .9]].forEach(a => { const ax = w * a[0], s = a[1]; g.fillStyle = '#5a3a1c'; g.fillRect(ax - 12 * s, base - 170 * s, 24 * s, 180 * s); for (let j = 0; j < 14; j++) { g.fillStyle = j % 3 ? '#2f7d3f' : '#3f9a4c'; g.beginPath(); g.arc(ax + (rnd() - .5) * 170 * s, base - 200 * s - rnd() * 150 * s, (50 + rnd() * 40) * s, 0, TAU); g.fill(); } });
+      /* árboles: la copa se pinta aparte para poderle dar luz y sombra solo a las hojas */
+      const copa = document.createElement('canvas'); copa.width = copa.height = 1024; const cg = copa.getContext('2d'), CS = 1024 / 500;
+      [[.07, 1], [.44, .8], [.63, 1.1], [.93, .9]].forEach(a => {
+        const ax = w * a[0], s = a[1];
+        g.fillStyle = 'rgba(70,45,20,.3)'; g.beginPath(); g.ellipse(ax - 30 * s, base + 14 * s, 150 * s, 20 * s, 0, 0, TAU); g.fill();
+        const tr = g.createLinearGradient(ax - 12 * s, 0, ax + 12 * s, 0); tr.addColorStop(0, '#4a2e14'); tr.addColorStop(.7, '#6a4622'); tr.addColorStop(1, '#7a5630'); g.fillStyle = tr; g.fillRect(ax - 12 * s, base - 170 * s, 24 * s, 180 * s);
+        cg.setTransform(1, 0, 0, 1, 0, 0); cg.globalCompositeOperation = 'source-over'; cg.clearRect(0, 0, 1024, 1024); cg.setTransform(CS, 0, 0, CS, 250 * CS, 500 * CS);
+        for (let j = 0; j < 16; j++) { cg.fillStyle = j % 3 ? '#2f7d3f' : '#3f9a4c'; cg.beginPath(); cg.arc((rnd() - .5) * 170 * s, -200 * s - rnd() * 150 * s, (50 + rnd() * 40) * s, 0, TAU); cg.fill(); }
+        cg.globalCompositeOperation = 'source-atop';
+        for (let j = 0; j < 9; j++) { cg.fillStyle = 'rgba(16,62,36,.3)'; cg.beginPath(); cg.arc(-40 * s + (rnd() - .5) * 190 * s, -150 * s - rnd() * 110 * s, (36 + rnd() * 34) * s, 0, TAU); cg.fill(); }      // sombra por debajo
+        for (let j = 0; j < 12; j++) { cg.fillStyle = 'rgba(140,208,104,' + (.28 + rnd() * .3).toFixed(2) + ')'; cg.beginPath(); cg.arc(40 * s + (rnd() - .5) * 190 * s, -300 * s - rnd() * 130 * s, (16 + rnd() * 28) * s, 0, TAU); cg.fill(); }      // el sol les pega arriba a la derecha
+        for (let j = 0; j < 90; j++) { cg.fillStyle = j % 2 ? 'rgba(190,235,140,.35)' : 'rgba(14,56,30,.3)'; cg.beginPath(); cg.ellipse((rnd() - .5) * 340 * s, -110 * s - rnd() * 330 * s, 7 * s, 3.5 * s, rnd() * 3, 0, TAU); cg.fill(); }      // hojitas
+        const lz = cg.createLinearGradient(120 * s, -420 * s, -120 * s, -110 * s); lz.addColorStop(0, 'rgba(255,246,170,.26)'); lz.addColorStop(.5, 'rgba(255,246,170,0)'); lz.addColorStop(1, 'rgba(8,40,30,.3)'); cg.fillStyle = lz; cg.fillRect(-250, -500, 500, 500);
+        g.drawImage(copa, ax - 250, base - 500, 500, 500);
+      });
       const piso = g.createLinearGradient(0, base, 0, h); piso.addColorStop(0, '#c9ab7c'); piso.addColorStop(1, '#a8855a'); g.fillStyle = piso; g.fillRect(0, base, w, h - base);
       g.strokeStyle = 'rgba(80,50,20,.3)'; g.lineWidth = 2; for (let j = 0; j < 14; j++) { const yy = base + (j / 14) ** 1.6 * (h - base); g.beginPath(); g.moveTo(0, yy); g.lineTo(w, yy); g.stroke(); } for (let j = -30; j <= 30; j++) { g.beginPath(); g.moveTo(w / 2 + j * 40, base); g.lineTo(w / 2 + j * 190, h); g.stroke(); }
-      g.fillStyle = 'rgba(255,248,225,.16)'; g.fillRect(0, 0, w, h);      // bruma: el fondo queda suave para que resalte la coca
+      { const sm = g.createLinearGradient(0, base, 0, base + 46); sm.addColorStop(0, 'rgba(70,42,16,.34)'); sm.addColorStop(1, 'rgba(70,42,16,0)'); g.fillStyle = sm; g.fillRect(0, base, w, 46); }      // sombra al pie de las casas
+      { const lz = g.createRadialGradient(w * .62, h * .93, 0, w * .62, h * .93, w * .42); lz.addColorStop(0, 'rgba(255,240,200,.3)'); lz.addColorStop(1, 'rgba(255,240,200,0)'); g.fillStyle = lz; g.fillRect(0, base, w, h - base); }      // el sol en las baldosas
+      g.fillStyle = 'rgba(255,248,225,.13)'; g.fillRect(0, 0, w, h);      // bruma: el fondo queda suave para que resalte la coca
     });
     const telon = mesh(scene, new THREE.PlaneGeometry(10, 7.5), new THREE.MeshBasicMaterial({ map: telonT, toneMapped: false }), V(0, 1.75, -5.2), false);
     /* banderines de fiesta */
@@ -191,24 +217,45 @@
       gr.position.z = z; scene.add(gr); return gr;
     }
     const band = [cuerdaBanderines(-1.7, 2.5, 1.7, 2.62, -1.6, 15, 0.22), cuerdaBanderines(-2.6, 3.0, 2.6, 2.8, -3.2, 17, 0.3)];
-    scene.add(new THREE.HemisphereLight(0xdcefff, 0x9a7a4a, 0.5));
-    const solL = new THREE.DirectionalLight(0xfff0d0, 1.05); solL.position.set(2.2, 3.4, 2.6); scene.add(solL);
-    const rell = new THREE.DirectionalLight(0xbcd8ff, 0.4); rell.position.set(-2.5, 1.2, 2); scene.add(rell);
+    scene.add(new THREE.HemisphereLight(0xdcefff, 0x9a7a4a, 0.42));
+    const solL = new THREE.DirectionalLight(0xfff0d0, 1.0); solL.target.position.set(0, 1.3, 0); solL.position.set(1.9, 1.3 + 3.2, 2.5); scene.add(solL); scene.add(solL.target);
+    solL.castShadow = true; solL.shadow.mapSize.set(1024, 1024); Object.assign(solL.shadow.camera, { left: -0.75, right: 0.75, top: 1.05, bottom: -0.85, near: 1, far: 8 }); solL.shadow.bias = -0.0004; solL.shadow.normalBias = 0.004; solL.shadow.radius = 2.2;
+    const rell = new THREE.DirectionalLight(0xbcd8ff, 0.26); rell.position.set(-2.5, 1.2, 2); scene.add(rell);
+    const lin = h => new THREE.Color(h).convertSRGBToLinear(), fisico = o => new THREE.MeshPhysicalMaterial(o);
 
     /* ---------------- el palo y la mano ---------------- */
     const palo = new THREE.Group(); palo.position.set(0, TY, 0); scene.add(palo);
     OJ.semilla(7);
-    const maderaT = tex(256, 512, (g, w, h) => { veta(g, w, h, '#b9814a', 90); banda(g, w, h, .04, .1, '#b3261e'); banda(g, w, h, .1, .125, '#f2b705'); }), maderaM = std({ map: maderaT, roughness: 0.38, metalness: 0, envMapIntensity: 0.8 });
-    mesh(palo, lat([[0, -0.275], [0.013, -0.275], [0.017, -0.265], [0.0175, -0.2], [0.016, -0.15], [0.019, -0.128], [0.019, -0.116], [0.0125, -0.108], [0.0125, -0.094], [0.019, -0.086], [0.0205, -0.074], [0.013, -0.068], [0.0115, -0.035], [0.0085, -0.006], [0.004, 0], [0, 0.0008]], 28), maderaM, null, false);
-    const pitaM = lam({ color: 0xf1e6c8 });
-    mesh(palo, new THREE.TorusGeometry(0.0135, 0.0028, 6, 20).rotateX(Math.PI / 2), pitaM, V(0, -0.101, 0), false);
-    const pielM = std({ color: 0xa5673f, roughness: 0.65, metalness: 0, envMapIntensity: 0.2 });
+    /* el dibujo va de abajo (mango) hacia arriba (punta): cada tramo del perfil ocupa 1/15 del alto */
+    const maderaT = tex(256, 512, (g, w, h) => {
+      veta(g, w, h, '#b07a44', 110); poros(g, w, h, 500);
+      banda(g, w, h, .04, .1, '#b3261e'); banda(g, w, h, .1, .125, '#f2b705');
+      banda(g, w, h, 5 / 15, 6 / 15, '#1f6b47'); banda(g, w, h, 9 / 15, 10 / 15, '#b3261e'); banda(g, w, h, 9.35 / 15, 9.65 / 15, '#f2b705');
+      [.13, 3.9 / 15, 5 / 15, 6 / 15, 7.1 / 15, 7.9 / 15, 9 / 15, 10 / 15].forEach(y => surco(g, w, h, y, .7));
+    }), maderaM = fisico({ map: maderaT, roughness: 0.42, metalness: 0, envMapIntensity: 0.7, clearcoat: 0.9, clearcoatRoughness: 0.08 });
+    mesh(palo, lat([[0, -0.275], [0.013, -0.275], [0.017, -0.265], [0.0175, -0.2], [0.016, -0.15], [0.019, -0.128], [0.019, -0.116], [0.0125, -0.108], [0.0125, -0.094], [0.019, -0.086], [0.0205, -0.074], [0.013, -0.068], [0.0115, -0.035], [0.0085, -0.006], [0.004, 0], [0, 0.0008]], 40), maderaM);
+    /* la pita: cabuya torcida (la misma textura para el nudo, el amarre y la cuerda) */
+    const pitaT = tex(64, 64, (g, w, h) => {
+      g.fillStyle = '#eadcb6'; g.fillRect(0, 0, w, h);
+      for (let x = -w; x < 2 * w; x += w / 2) { g.strokeStyle = '#a98f5e'; g.lineWidth = 6; g.beginPath(); g.moveTo(x, 0); g.lineTo(x + w, h); g.stroke(); g.strokeStyle = '#fff8e2'; g.lineWidth = 3; g.beginPath(); g.moveTo(x + 9, 0); g.lineTo(x + w + 9, h); g.stroke(); }
+    }, 1, 1);
+    const pitaM = std({ map: pitaT, roughness: 0.9, metalness: 0, envMapIntensity: 0.15, side: THREE.DoubleSide });
+    { const g = new THREE.TorusGeometry(0.0135, 0.0032, 8, 24).rotateX(Math.PI / 2), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getY(i), uv.getX(i) * 5); mesh(palo, g, pitaM, V(0, -0.101, 0), false); }
+    const pielM = std({ color: lin(0xb97a4e), roughness: 0.6, metalness: 0, envMapIntensity: 0.25 }), unaM = std({ color: lin(0xe9c3a6), roughness: 0.35, metalness: 0, envMapIntensity: 0.5 });
     const hp = [[esf(0.036, 0.058, 0.04, 20), M([0.014, -0.2, -0.012])]];
     for (let k = 0; k < 4; k++) hp.push([esf(0.037, 0.0135, 0.024, 14), M([0.004, -0.158 - k * 0.0265, 0.02 + (k === 3 ? -0.004 : 0)], [0, 0, 0.06])], [esf(0.013, 0.0125, 0.012, 10), M([0.036, -0.157 - k * 0.0265, 0.012])]);
     hp.push([esf(0.0135, 0.034, 0.0155, 12), M([-0.022, -0.148, 0.016], [0.1, 0, 0.42])], [esf(0.012, 0.016, 0.013, 10), M([-0.01, -0.124, 0.024], [0.2, 0, 0.9])]);
     hp.push([new THREE.CylinderGeometry(0.036, 0.05, 1, 16), Mdir([0.03, -0.235, -0.02], [0.4, -0.86, 0.16])]);
-    mesh(palo, unir(hp), pielM, null, false);
-    mesh(palo, unir([[new THREE.CylinderGeometry(0.044, 0.056, 1, 18), Mdir([0.17, -0.44, 0.05], [0.42, -0.9, 0.17])]]), std({ color: 0x2f6fb8, roughness: 0.85, metalness: 0, envMapIntensity: 0.2 }), null, false);
+    mesh(palo, unir(hp), pielM);
+    { const un = []; for (let k = 0; k < 4; k++) un.push([esf(0.0095, 0.0085, 0.0035, 10), M([0.03, -0.157 - k * 0.0265, 0.0225 + (k === 3 ? -0.003 : 0)], [0, 0.75, 0])]); un.push([esf(0.0085, 0.0105, 0.0035, 10), M([-0.0045, -0.117, 0.0345], [0.25, 0.1, 0.9])]); mesh(palo, unir(un), unaM, null, false); }      // uñas
+    /* manga de la camisa con su puño y una manilla tejida en la muñeca */
+    const brazoA = [0.03, -0.235, -0.02], brazoB = [0.4, -0.86, 0.16], enBrazo = t => [brazoA[0] + (brazoB[0] - brazoA[0]) * t, brazoA[1] + (brazoB[1] - brazoA[1]) * t, brazoA[2] + (brazoB[2] - brazoA[2]) * t];
+    const aro = (t, R, r) => { const q = enBrazo(t), q2 = enBrazo(t + 0.012); return [new THREE.CylinderGeometry(R, R * 1.02, 1, 22, 1, false), Mdir(q, [q[0] + (q2[0] - q[0]) * r, q[1] + (q2[1] - q[1]) * r, q[2] + (q2[2] - q[2]) * r])]; };
+    const telaT = tex(128, 128, (g, w, h) => { g.fillStyle = '#2c66ad'; g.fillRect(0, 0, w, h); for (let k = 0; k < 64; k++) { g.fillStyle = k % 2 ? 'rgba(255,255,255,.07)' : 'rgba(0,20,60,.1)'; g.fillRect(0, k * 2, w, 1); g.fillRect(k * 2, 0, 1, h); } for (let k = 0; k < 500; k++) { g.fillStyle = 'rgba(255,255,255,' + (rnd() * .08).toFixed(3) + ')'; g.fillRect(rnd() * w, rnd() * h, 2, 1); } }, 3, 6);
+    mesh(palo, unir([[new THREE.CylinderGeometry(0.046, 0.058, 1, 22), Mdir(enBrazo(0.38), enBrazo(1.08))]]), std({ map: telaT, roughness: 0.9, metalness: 0, envMapIntensity: 0.15 }));
+    mesh(palo, unir([aro(0.345, 0.049, 3.4)]), std({ color: lin(0xf4f1e8), roughness: 0.85, metalness: 0, envMapIntensity: 0.15 }));      // puño
+    const manT = tex(128, 32, (g, w, h) => { ['#f5cc10', '#f5cc10', '#0c3b93', '#cf142b'].forEach((c, k) => { g.fillStyle = c; g.fillRect(0, k * h / 4, w, h / 4 + 1); }); g.fillStyle = 'rgba(0,0,0,.22)'; for (let x = 0; x < w; x += 4) g.fillRect(x, 0, 1.2, h); }, 6, 1);
+    mesh(palo, unir([aro(0.13, 0.0492, 1.6)]), std({ map: manT, roughness: 0.8, metalness: 0, envMapIntensity: 0.2 }));      // manilla tricolor
 
     /* ---------------- la coca ---------------- */
     let sk = null; try { sk = OJ.prog && OJ.prog.estilo('coca.coca'); } catch (e) { sk = null; }
@@ -218,18 +265,23 @@
     OJ.semilla(19);
     const cocaT = tex(1024, 512, (g, w, h) => { dis.dib(g, w, h); });
     cocaT.wrapS = THREE.RepeatWrapping; cocaT.needsUpdate = true;
-    const cocaM = std({ map: cocaT, roughness: dis.rough, metalness: dis.metal, envMapIntensity: dis.env, emissive: dis.luz ? 0xffffff : 0x000000, emissiveMap: dis.luz ? cocaT : null, emissiveIntensity: dis.luz || 0 });
+    const cocaM = fisico({ map: cocaT, roughness: dis.rough, metalness: dis.metal, envMapIntensity: dis.env, emissive: 0xffffff, emissiveMap: cocaT, emissiveIntensity: dis.luz || 0,
+      clearcoat: dis.metal > 0.5 ? 0 : 0.9, clearcoatRoughness: 0.06 });      // laca: una capa de brillo nítido encima de la pintura
     const coca = new THREE.Group(); scene.add(coca);
     const perfil = [[0.0185, -0.055], [0.027, -0.0545], [0.036, -0.049], [0.043, -0.039], [0.0475, -0.026], [0.0495, -0.012], [0.05, 0], [0.0495, 0.012], [0.047, 0.026], [0.042, 0.038], [0.034, 0.047], [0.024, 0.0525], [0.012, 0.0548], [0, 0.055]];
-    mesh(coca, lat(perfil, 48), cocaM, null, false);
+    mesh(coca, lat(perfil, 64), cocaM);
     mesh(coca, lat([[0.0185, -0.055], [0.017, -0.05], [0.0155, -0.02], [0.012, 0.012], [0.006, 0.02], [0, 0.021]], 24), new THREE.MeshBasicMaterial({ color: 0x1a0d06, side: THREE.DoubleSide }), null, false);
-    mesh(coca, unir([[new THREE.TorusGeometry(0.0205, 0.0028, 8, 32), M([0, -0.0545, 0], [Math.PI / 2, 0, 0])], [new THREE.TorusGeometry(0.0495, 0.0016, 6, 48), M([0, 0.012, 0], [Math.PI / 2, 0, 0])], [new THREE.TorusGeometry(0.0495, 0.0016, 6, 48), M([0, -0.012, 0], [Math.PI / 2, 0, 0])]]), std({ color: dis.metal > 0.5 ? 0xb8801a : 0x5a3418, roughness: 0.4, metalness: dis.metal > 0.5 ? 1 : 0, envMapIntensity: 1 }), null, false);
-    mesh(coca, new THREE.SphereGeometry(0.0058, 10, 8), pitaM, V(0, 0.057, 0), false);
+    mesh(coca, unir([[new THREE.TorusGeometry(0.0205, 0.0028, 8, 32), M([0, -0.0545, 0], [Math.PI / 2, 0, 0])], [new THREE.TorusGeometry(0.0495, 0.0016, 6, 48), M([0, 0.012, 0], [Math.PI / 2, 0, 0])], [new THREE.TorusGeometry(0.0495, 0.0016, 6, 48), M([0, -0.012, 0], [Math.PI / 2, 0, 0])]]), std({ color: dis.metal > 0.5 ? 0xb8801a : lin(0x6a3c1a), roughness: 0.4, metalness: dis.metal > 0.5 ? 1 : 0, envMapIntensity: 1 }), null, false);
+    mesh(coca, new THREE.SphereGeometry(0.0062, 12, 8), pitaM, V(0, 0.057, 0), false);
     const brillo = dis.luz ? sprite(scene, sk.id === 'fuego' ? 0xff8a2a : 0x8a6aff, V(0, Y0, 0), 0.32, 0.35, true) : null;
     /* la pita: una cinta que se recalcula en cada cuadro */
-    const NS = 16, pitaP = new Float32Array((NS + 1) * 6), pitaG = new THREE.BufferGeometry(); pitaG.setAttribute('position', new THREE.BufferAttribute(pitaP, 3));
-    { const ix = []; for (let k = 0; k < NS; k++) { const a = k * 2; ix.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } pitaG.setIndex(ix); }
-    const pita = mesh(scene, pitaG, new THREE.MeshBasicMaterial({ color: 0xf4ead0, side: THREE.DoubleSide }), null, false); pita.frustumCulled = false;
+    const NS = 20, NR = 6, NV = NR + 1, GR = 0.0034, pitaP = new Float32Array((NS + 1) * NV * 3), pitaN = new Float32Array((NS + 1) * NV * 3), pitaG = new THREE.BufferGeometry();
+    { const ix = [], uv = new Float32Array((NS + 1) * NV * 2);
+      for (let k = 0; k <= NS; k++) for (let j = 0; j < NV; j++) { uv[(k * NV + j) * 2] = j / NR; uv[(k * NV + j) * 2 + 1] = k / NS * 14; }
+      for (let k = 0; k < NS; k++) for (let j = 0; j < NR; j++) { const a = k * NV + j; ix.push(a, a + NV, a + 1, a + 1, a + NV, a + NV + 1); }
+      pitaG.setAttribute('position', new THREE.BufferAttribute(pitaP, 3)); pitaG.setAttribute('normal', new THREE.BufferAttribute(pitaN, 3)); pitaG.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); pitaG.setIndex(ix); }
+    const pita = mesh(scene, pitaG, pitaM, null, false); pita.frustumCulled = false; pita.castShadow = true;
+    const cosR = [], sinR = []; for (let j = 0; j < NV; j++) { cosR.push(Math.cos(j / NR * TAU)); sinR.push(Math.sin(j / NR * TAU)); }
 
     /* ---------------- guía y efectos ---------------- */
     const NG = 12, guiaM = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, depthWrite: false, toneMapped: false }), guiaG = new THREE.SphereGeometry(0.008, 8, 6);
@@ -238,7 +290,27 @@
     const aroM = c => new THREE.MeshBasicMaterial({ map: aroT, color: c, transparent: true, opacity: 0, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending });
     const aroG = new THREE.PlaneGeometry(1, 1), aroGuia = mesh(scene, aroG, aroM(0xffffff), null, false), aroHit = mesh(scene, aroG, aroM(0xffe14d), V(0, TY, 0.05), false);
     aroGuia.material.blending = THREE.NormalBlending; aroGuia.visible = aroHit.visible = false;
-    const chOro = new OJ.Chispas(scene, 120, 0xffd34d, 0.04), chBlanca = new OJ.Chispas(scene, 80, 0xfff6dc, 0.03);
+    const chOro = new OJ.Chispas(scene, 120, 0xffd34d, 0.04), chBlanca = new OJ.Chispas(scene, 80, 0xfff6dc, 0.03), chColor = new OJ.Chispas(scene, 70, 0xff6ad0, 0.034);
+    /* destello de rayos en la punta al ensartar */
+    const rayosT = tex(256, 256, (g, w) => {
+      const c = w / 2; g.translate(c, c);
+      for (let k = 0; k < 14; k++) { const a = k / 14 * TAU, l = c * (k % 2 ? 0.62 : 0.98), an = k % 2 ? 0.05 : 0.075, gr = g.createLinearGradient(0, 0, Math.cos(a) * l, Math.sin(a) * l); gr.addColorStop(0, 'rgba(255,255,255,.95)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(a - an) * l, Math.sin(a - an) * l); g.lineTo(Math.cos(a + an) * l, Math.sin(a + an) * l); g.fill(); }
+      const gr = g.createRadialGradient(0, 0, 0, 0, 0, c * 0.4); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(-c, -c, w, w);
+    });
+    const rayos = mesh(scene, aroG, new THREE.MeshBasicMaterial({ map: rayosT, color: 0xffe9a0, transparent: true, opacity: 0, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending }), V(0, TY + 0.02, 0.07), false); rayos.visible = false; rayos.renderOrder = 5;
+    /* estela que deja la coca en el aire */
+    const NT = 14, trP = new Float32Array(NT * 3), trC = new Float32Array(NT * 4), trG = new THREE.BufferGeometry(); trG.setAttribute('position', new THREE.BufferAttribute(trP, 3)); trG.setAttribute('color', new THREE.BufferAttribute(trC, 4));
+    const trCol = lin(sk.id === 'fuego' ? 0xff8a2a : sk.id === 'galaxia' ? 0xa08aff : sk.id === 'oro' ? 0xffd34d : 0xfff0c8);
+    for (let i = 0; i < NT; i++) { trC[i * 4] = trCol.r; trC[i * 4 + 1] = trCol.g; trC[i * 4 + 2] = trCol.b; trC[i * 4 + 3] = 0; trP[i * 3 + 1] = Y0; }
+    const estela = new THREE.Points(trG, new THREE.PointsMaterial({ map: OJ.dotTex, size: 0.11, vertexColors: true, transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending })); estela.frustumCulled = false; scene.add(estela);
+    let trAcc = 0;
+    /* motas de polvo doradas flotando en el sol de la plaza */
+    const NM = 40, moP = new Float32Array(NM * 3), moV = [], moG = new THREE.BufferGeometry(); moG.setAttribute('position', new THREE.BufferAttribute(moP, 3));
+    for (let i = 0; i < NM; i++) { moP[i * 3] = (rnd() - .5) * 2.6; moP[i * 3 + 1] = 0.5 + rnd() * 2.2; moP[i * 3 + 2] = -2.4 + rnd() * 2.9; moV.push(0.012 + rnd() * 0.03, rnd() * TAU); }
+    const motas = new THREE.Points(moG, new THREE.PointsMaterial({ map: OJ.dotTex, size: 0.03, color: 0xfff1c4, transparent: true, opacity: 0.55, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending })); motas.frustumCulled = false; scene.add(motas);
+    /* viñeta suave: oscurece apenas las esquinas y centra la mirada en la coca */
+    const vinT = tex(256, 256, (g, w) => { const gr = g.createRadialGradient(w / 2, w / 2, w * 0.28, w / 2, w / 2, w * 0.72); gr.addColorStop(0, 'rgba(30,18,40,0)'); gr.addColorStop(1, 'rgba(30,18,40,.42)'); g.fillStyle = gr; g.fillRect(0, 0, w, w); });
+    const vin = mesh(cam, aroG, new THREE.MeshBasicMaterial({ map: vinT, transparent: true, depthWrite: false, depthTest: false, toneMapped: false }), V(0, 0, -0.5), false); vin.renderOrder = 9; vin.frustumCulled = false; scene.add(cam);
     const NC = 140, conf = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.026, 0.015), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, toneMapped: false }), NC);
     conf.frustumCulled = false; conf.visible = false; scene.add(conf);
     const cP = [], dummy = new THREE.Object3D();
@@ -250,7 +322,7 @@
     }
 
     /* ---------------- estado ---------------- */
-    let tt = 0, est = 'cuelga', anim = null, carga = 0, cargaObj = 0, flick = 0, mece = 0.4, guiaOn = false, hitV = 0, lluvia = 0;
+    let tt = 0, est = 'cuelga', anim = null, carga = 0, cargaObj = 0, flick = 0, mece = 0.4, guiaOn = false, hitV = 0, lluvia = 0, racha = 0, rayV = 0, rayK = 1, luzV = 0;
     const c = { x: 0, y: Y0, z: 0, a: 0 }, tmp = V(0, 0, 0), tmp2 = V(0, 0, 0);
     view.CONST = { L, R, F0, TOL_X, TOL_ANG };
     view.tray = tray; view.ideal = ideal;
@@ -277,13 +349,16 @@
     };
     view.celebrar = function (tipo) {
       if (tipo === 'gana') { lluvia = 1.2; confeti(60); OJ.snd.gana(); return; }
-      const fuerte = tipo === 'maroma' ? 1.6 : 1;
-      tmp.set(0, TY + 0.05, 0.06); chOro.explotar(tmp, tmp2.set(0, 1.3 * fuerte, 0.2), 0.3, 1.5 * fuerte, 0.9); if (fuerte > 1) chBlanca.explotar(tmp, tmp2.set(0, 1.8, 0.2), 0.35, 2, 0.9);
-      aroHit.visible = true; hitV = 1; OJ.snd.punto(); OJ.vib(fuerte > 1 ? 70 : 40);
+      racha++;      // seguidas sin fallar: cada una celebra un poco más
+      const combo = Math.min(racha, 6), fuerte = (tipo === 'maroma' ? 1.6 : 1) * (1 + 0.08 * (combo - 1));
+      tmp.set(0, TY + 0.05, 0.06); chOro.explotar(tmp, tmp2.set(0, 1.3 * fuerte, 0.2), 0.3, 1.5 * fuerte, 0.9); if (tipo === 'maroma' || combo >= 2) chBlanca.explotar(tmp, tmp2.set(0, 1.8, 0.2), 0.35, 2, 0.9);
+      if (combo >= 3) { chColor.mat.color.copy(BCOL[(racha * 2) % BCOL.length]); chColor.explotar(tmp, tmp2.set(0, 2.1, 0.2), 0.5, 2.3, 1.0); }
+      if (combo >= 5) confeti(16);
+      aroHit.visible = true; hitV = 1; rayos.visible = true; rayV = 1; rayK = 0.75 + 0.13 * combo + (tipo === 'maroma' ? 0.25 : 0); luzV = 1; OJ.snd.punto(); OJ.vib(fuerte > 1 ? 70 : 40);
     };
     const resultado = s => ({ tipo: s.tipo, ensarta: s.ensarta, causa: s.causa, vueltas: s.vueltas, altura: s.altura, err: s.err });
 
-    function encuadrar(w, h) { const asp = w / h; cam.aspect = asp; cam.fov = clamp(2 * Math.atan(0.36 / asp / 1.62) * 180 / Math.PI, 46, 70); cam.updateProjectionMatrix(); }
+    function encuadrar(w, h) { const asp = w / h; cam.aspect = asp; cam.fov = clamp(2 * Math.atan(0.36 / asp / 1.62) * 180 / Math.PI, 46, 70); cam.updateProjectionMatrix(); const vh = Math.tan(cam.fov * Math.PI / 360); vin.scale.set(vh * asp * 1.02, vh * 1.02, 1); }
     view.resize = encuadrar; encuadrar(OJ.W || 360, OJ.H || 640);
     cam.position.set(0, 1.2, 1.62); cam.lookAt(0, 1.16, 0);
 
@@ -306,7 +381,7 @@
         while (anim.evi < s.ev.length && s.ev[anim.evi].k <= fi) { const e = s.ev[anim.evi++]; if (e.tipo === 'rebote') { OJ.snd.tabla(); OJ.vib(25); chBlanca.explotar(tmp.set(0, TY, 0.03), tmp2.set(0, 0.6, 0), 0.2, 0.9, 0.4); } else if (e.tipo === 'tiron') { OJ.snd.banda(2.5); OJ.vib(20); } else OJ.snd.banda(1); }
         if (fi >= n - 1) {
           if (s.ensarta) { est = 'sienta'; anim.t = 0; anim.de = { x: c.x, y: c.y, z: c.z, a: c.a }; OJ.snd.taco(0.9); OJ.snd.ficha(); OJ.vib(30); }
-          else { est = 'vuelve'; anim.t = 0; anim.de = { x: c.x, y: c.y, z: c.z, a: wrap(c.a) }; }
+          else { est = 'vuelve'; racha = 0; anim.t = 0; anim.de = { x: c.x, y: c.y, z: c.z, a: wrap(c.a) }; }
         }
       } else if (est === 'sienta') {
         anim.t += dt / 0.11; const u = Math.min(1, anim.t), d = anim.de, k = suave(u);
@@ -325,22 +400,32 @@
       }
       coca.position.set(c.x, c.y, c.z); coca.rotation.z = c.a;
       if (brillo) { brillo.position.set(c.x, c.y, c.z + 0.02); brillo.material.opacity = 0.3 + 0.1 * Math.sin(tt * (dis.mueve ? 13 : 3)); }
-      if (dis.mueve) { cocaT.offset.x = (tt * 0.06) % 1; cocaM.emissiveIntensity = dis.luz * (0.8 + 0.25 * Math.sin(tt * 11) * Math.sin(tt * 4.3)); }
-      else if (dis.luz) cocaM.emissiveIntensity = dis.luz * (0.85 + 0.15 * Math.sin(tt * 2.2));
+      if (luzV > 0) luzV = Math.max(0, luzV - dt / 0.45);
+      const fogonazo = 0.28 * luzV * luzV;      // la coca se enciende un instante al ensartar
+      if (dis.mueve) { cocaT.offset.x = (tt * 0.06) % 1; cocaM.emissiveIntensity = dis.luz * (0.8 + 0.25 * Math.sin(tt * 11) * Math.sin(tt * 4.3)) + fogonazo; }
+      else cocaM.emissiveIntensity = (dis.luz ? dis.luz * (0.85 + 0.15 * Math.sin(tt * 2.2)) : 0) + fogonazo;
       /* la pita, con su panza cuando está floja */
       { const ax = palo.position.x + Math.sin(palo.rotation.z) * 0.101, ay = palo.position.y - 0.101, az = 0.014, bx = c.x - (HT + 0.004) * Math.sin(c.a), by = c.y + (HT + 0.004) * Math.cos(c.a), bz = c.z;
         const dist = Math.hypot(bx - ax, by - ay, bz - az), flo = Math.max(0, L - dist), mx = (ax + bx) / 2 + (est === 'puesta' ? 0.07 : 0) + flo * 0.12, my = (ay + by) / 2 - flo * 0.75 - (est === 'puesta' ? 0.03 : 0), mz = (az + bz) / 2 + flo * 0.1;
-        let lx = ax, ly = ay;
         for (let k = 0; k <= NS; k++) {
           const u = k / NS, q = 1 - u, x = q * q * ax + 2 * q * u * mx + u * u * bx, y = q * q * ay + 2 * q * u * my + u * u * by, z = q * q * az + 2 * q * u * mz + u * u * bz;
-          const u2 = Math.min(1, u + 0.02), q2 = 1 - u2; let tx = (q2 * q2 * ax + 2 * q2 * u2 * mx + u2 * u2 * bx) - x, ty = (q2 * q2 * ay + 2 * q2 * u2 * my + u2 * u2 * by) - y; if (k === NS) { tx = x - lx; ty = y - ly; }
-          const tl = Math.hypot(tx, ty) || 1, nx = -ty / tl * 0.0022, ny = tx / tl * 0.0022, o = k * 6;
-          pitaP[o] = x + nx; pitaP[o + 1] = y + ny; pitaP[o + 2] = z; pitaP[o + 3] = x - nx; pitaP[o + 4] = y - ny; pitaP[o + 5] = z; lx = x; ly = y;
+          let tx = q * (mx - ax) + u * (bx - mx), ty = q * (my - ay) + u * (by - my), tz = q * (mz - az) + u * (bz - mz); const tl = Math.hypot(tx, ty, tz) || 1; tx /= tl; ty /= tl; tz /= tl;
+          let n1x = ty, n1y = -tx; const nl = Math.hypot(n1x, n1y); if (nl < 1e-4) { n1x = 1; n1y = 0; } else { n1x /= nl; n1y /= nl; }      // un lado del tubo (en el plano de la pantalla) y el otro, perpendicular
+          const n2x = -tz * n1y, n2y = tz * n1x, n2z = tx * n1y - ty * n1x;
+          for (let j = 0; j < NV; j++) { const o = (k * NV + j) * 3, nx = cosR[j] * n1x + sinR[j] * n2x, ny = cosR[j] * n1y + sinR[j] * n2y, nz = sinR[j] * n2z; pitaN[o] = nx; pitaN[o + 1] = ny; pitaN[o + 2] = nz; pitaP[o] = x + nx * GR; pitaP[o + 1] = y + ny * GR; pitaP[o + 2] = z + nz * GR; }
         }
-        pitaG.attributes.position.needsUpdate = true; }
+        pitaG.attributes.position.needsUpdate = true; pitaG.attributes.normal.needsUpdate = true; }
       if (guiaOn) { guiaM.opacity = 0.65 + 0.2 * Math.sin(tt * 6); aroGuia.scale.setScalar(0.15 + 0.012 * Math.sin(tt * 7)); }
       if (hitV > 0) { hitV -= dt / 0.55; aroHit.scale.setScalar(0.1 + (1 - hitV) * 0.4); aroHit.material.opacity = Math.max(0, hitV); if (hitV <= 0) aroHit.visible = false; }
-      chOro.update(dt); chBlanca.update(dt);
+      if (rayV > 0) { rayV -= dt / 0.7; const u = 1 - Math.max(0, rayV); rayos.scale.setScalar((0.16 + 0.5 * (1 - Math.pow(1 - u, 3))) * rayK); rayos.rotation.z = tt * 0.9; rayos.material.opacity = Math.max(0, rayV) * 0.6; if (rayV <= 0) rayos.visible = false; }
+      chOro.update(dt); chBlanca.update(dt); chColor.update(dt);
+      /* estela: en el aire deja puntos que se apagan */
+      { const vuela = est === 'vuelo'; trAcc += dt; let cambia = false;
+        if (vuela && trAcc >= 1 / 90) { trAcc = 0; for (let i = NT - 1; i > 0; i--) { trP[i * 3] = trP[i * 3 - 3]; trP[i * 3 + 1] = trP[i * 3 - 2]; trP[i * 3 + 2] = trP[i * 3 - 1]; trC[i * 4 + 3] = trC[i * 4 - 1] * 0.86; } trP[0] = c.x; trP[1] = c.y; trP[2] = c.z; trC[3] = 0.22; cambia = true; }
+        else if (!vuela) for (let i = 0; i < NT; i++) if (trC[i * 4 + 3] > 0.002) { trC[i * 4 + 3] *= Math.exp(-dt * 9); cambia = true; }
+        if (cambia) { trG.attributes.position.needsUpdate = true; trG.attributes.color.needsUpdate = true; } }
+      for (let i = 0; i < NM; i++) { const o = i * 3; moP[o + 1] += moV[i * 2] * dt; moP[o] += Math.sin(tt * 0.6 + moV[i * 2 + 1]) * 0.012 * dt; if (moP[o + 1] > 2.75) moP[o + 1] = 0.5; }
+      moG.attributes.position.needsUpdate = true;
       if (lluvia > 0) { const antes = lluvia; lluvia -= dt; if (Math.floor(antes / 0.3) !== Math.floor(lluvia / 0.3)) confeti(22); }
       if (conf.visible) {
         let vivos = 0;

@@ -42,6 +42,7 @@
  * Diseños de canica — OJ.prog.estilo('canicas.canica').id (por defecto 'clasica'):
  *   'clasica' (vidrio con cintas de color) · 'ojo_de_gato' · 'galaxia' · 'fuego' · 'oro' · 'perla' · 'diamante'
  * El color de las cintas es el del dueño; el tirito lleva además un aro blanco.
+ * 'clasica' y 'ojo_de_gato' son de vidrio de verdad, en tres capas: el fondo refractado, las cintas adentro y la cáscara pulida que refleja.
  *
  * Todas las animaciones avanzan solo con update(dt).
  */
@@ -178,10 +179,27 @@
       for (let i = 0; i < 60; i++) { const x = r() * w, y = r() * h, s = 14 + r() * 34; g.fillStyle = r() < .5 ? 'rgba(255,255,255,' + (.2 + r() * .5).toFixed(2) + ')' : rgba(c, (.15 + r() * .45).toFixed(2)); g.beginPath(); g.moveTo(x, y - s); g.lineTo(x + s * .8, y + s * .5); g.lineTo(x - s * .8, y + s * .5); g.fill(); }
     }
   };
+  /* Canicas de vidrio de verdad: lo de adentro se pinta aparte, sobre fondo transparente, y va en una esfera más chica dentro del vidrio */
+  const ADENTRO = {
+    clasica(g, w, h, c, r) {      // cintas de color que dan la vuelta, con sus hilos blancos
+      for (let i = 0; i < 3; i++) { const y = h * (.24 + i * .26), a = 26 + r() * 22, f = r() * TAU, k = 1 + (i % 2);
+        cinta(g, w, y, a, k, f, 48, mz(c, '#000000', .3)); cinta(g, w, y, a, k, f, 38, i === 1 ? '#fffaf0' : mz(c, '#ffffff', .5)); cinta(g, w, y - 7, a, k, f, 10, i === 1 ? mz(c, '#ffffff', .35) : '#ffffff'); }
+      cinta(g, w, h * .38, 30, 2, r() * TAU, 10, '#ffffff'); cinta(g, w, h * .63, 34, 1, r() * TAU, 10, '#ffffff');
+    },
+    ojo_de_gato(g, w, h, c, r) {      // las lengüetas de color del ojo de gato
+      for (let i = 0; i < 4; i++) {
+        const x = w * (i + .5) / 4, a = 34 + r() * 10, col = i % 2 ? mz(c, '#ffffff', .3) : c;
+        [[a, mz(col, '#000000', .3)], [a * .72, col], [a * .26, mz(col, '#ffffff', .65)]].forEach(p => {
+          g.fillStyle = p[1]; g.beginPath(); g.moveTo(x, h * .05); g.bezierCurveTo(x + p[0] * 1.5, h * .35, x + p[0] * 1.5, h * .65, x, h * .95); g.bezierCurveTo(x - p[0] * 1.5, h * .65, x - p[0] * 1.5, h * .35, x, h * .05); g.fill();
+        });
+      }
+    }
+  };
+  /* r, m, env, emi: como siempre · cc = capa de barniz (0..1) · vidrio = color del cristal ('' = el del dueño) */
   const PROPS = {
-    clasica: { r: .06, m: 0, env: .9, emi: .1 }, ojo_de_gato: { r: .05, m: 0, env: .9, emi: .1 }, galaxia: { r: .07, m: 0, env: 1.3, emi: .5 },
-    fuego: { r: .08, m: 0, env: 1.1, emi: .5 }, oro: { r: .2, m: 1, env: 1.6, emi: 0 }, perla: { r: .22, m: 0, env: 1.1, emi: .12 },
-    diamante: { r: .02, m: .35, env: 2.6, emi: .25, facetas: true }
+    clasica: { r: .3, m: 0, env: .5, emi: .45, vidrio: '' }, ojo_de_gato: { r: .3, m: 0, env: .5, emi: .4, vidrio: '#dff6ea' }, galaxia: { r: .16, m: 0, env: 1.3, emi: .5, cc: 1 },
+    fuego: { r: .18, m: 0, env: 1.1, emi: .5, cc: 1 }, oro: { r: .2, m: 1, env: 1.6, emi: 0, cc: 0 }, perla: { r: .3, m: 0, env: 1.0, emi: .12, cc: 1 },
+    diamante: { r: .02, m: .35, env: 2.6, emi: .25, cc: 1, facetas: true }
   };
   const ESTILOS = Object.keys(PROPS);
 
@@ -209,7 +227,7 @@
       { p: [0, 10, -34], w: 30, h: 10, c: 0xcfe6ff, f: 1.8 },
       { p: [-30, 8, 20], w: 14, h: 12, c: 0xffe2b8, f: 1.3 }
     ]);
-    const SUELO = 9;
+    const SUELO = 9, extras = [];
     const tierraT = tex(2048, 2048, (g, w, h) => {
       g.fillStyle = '#a87a4e'; g.fillRect(0, 0, w, h);
       for (let k = 0; k < 220; k++) { const x = rnd() * w, y = rnd() * h, r = 60 + rnd() * 260, gr = g.createRadialGradient(x, y, 0, x, y, r), cl = rnd() < .5; gr.addColorStop(0, cl ? 'rgba(214,170,118,' + (.1 + rnd() * .16).toFixed(3) + ')' : 'rgba(96,60,32,' + (.08 + rnd() * .16).toFixed(3) + ')'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r); }
@@ -220,10 +238,35 @@
       g.lineCap = 'round';
       for (let k = 0; k < 46; k++) { let x = rnd() * w, y = rnd() * h, a = rnd() * TAU; g.strokeStyle = 'rgba(58,32,14,' + (.18 + rnd() * .25).toFixed(2) + ')'; g.lineWidth = .8 + rnd() * 1.6; g.beginPath(); g.moveTo(x, y); for (let s = 0; s < 9; s++) { a += (rnd() - .5) * 1.1; x += Math.cos(a) * (10 + rnd() * 26); y += Math.sin(a) * (10 + rnd() * 26); g.lineTo(x, y); } g.stroke(); }
       for (let k = 0; k < 16; k++) { const x = rnd() * w, y = rnd() * h, a = rnd() * TAU, l = 60 + rnd() * 160; g.strokeStyle = 'rgba(232,198,150,.16)'; g.lineWidth = 10 + rnd() * 16; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); }
+      /* huellas de zapato alrededor del círculo (de los que se agachan a tirar) */
+      const huella = (x, y, a, s, iz) => {
+        g.save(); g.translate(x, y); g.rotate(a); g.scale(s * (iz ? -1 : 1), s);
+        g.beginPath(); g.ellipse(2, -24, 15, 27, 0.08, 0, TAU); g.ellipse(0, 27, 11.5, 14, 0, 0, TAU);
+        g.fillStyle = 'rgba(64,38,18,.2)'; g.fill(); g.clip();
+        g.strokeStyle = 'rgba(232,198,150,.3)'; g.lineWidth = 3; for (let q = -52; q <= 44; q += 8) { g.beginPath(); g.moveTo(-20, q); g.lineTo(0, q + 5); g.lineTo(20, q); g.stroke(); }
+        g.strokeStyle = 'rgba(40,22,8,.3)'; g.lineWidth = 2.5; g.beginPath(); g.ellipse(2, -24, 15, 27, 0.08, 0, TAU); g.stroke(); g.beginPath(); g.ellipse(0, 27, 11.5, 14, 0, 0, TAU); g.stroke();
+        g.restore();
+      };
+      const M = w / SUELO, cz0 = h / 2 - 0.4 * M;      // pixeles por metro y el centro del círculo dentro de la textura
+      [[-1.65, -0.9, 0.5], [1.7, -0.5, -0.7], [-1.45, 1.1, 0.9], [1.55, 1.5, -0.5], [0.3, -1.75, 0.15], [-0.6, 2.55, 0.1], [0.9, 2.6, -0.2], [2.4, 0.6, -1.2], [-2.5, 0.2, 1.3]].forEach((q, i) => {
+        const a = q[2] + (rnd() - .5) * .3, cx = w / 2 + q[0] * M, cy = cz0 + q[1] * M, px = Math.cos(a) * 0.1 * M, py = Math.sin(a) * 0.1 * M, ax = -Math.sin(a) * 0.1 * M, ay = Math.cos(a) * 0.1 * M;
+        huella(cx - px, cy - py, a, 0.72, true); huella(cx + px - ax * (i % 2 ? 1.4 : 0.4), cy + py - ay * (i % 2 ? 1.4 : 0.4), a + (rnd() - .5) * .2, 0.72, false);
+      });
       /* piedritas pintadas con su sombra */
       for (let k = 0; k < 900; k++) { const x = rnd() * w, y = rnd() * h, r = 1.2 + rnd() * rnd() * 7; g.fillStyle = 'rgba(40,22,10,.4)'; g.beginPath(); g.ellipse(x + r * .5, y + r * .5, r, r * .8, 0, 0, TAU); g.fill(); const t = rnd(); g.fillStyle = t < .4 ? '#8d8376' : t < .7 ? '#b9a58a' : '#6f5a48'; g.beginPath(); g.ellipse(x, y, r, r * .8, rnd() * 3, 0, TAU); g.fill(); g.fillStyle = 'rgba(255,245,225,.35)'; g.beginPath(); g.arc(x - r * .3, y - r * .3, r * .35, 0, TAU); g.fill(); }
     });
-    mesh(scene, plano(SUELO, SUELO), std({ map: tierraT, roughness: 1, metalness: 0, envMapIntensity: .25 }), V(0, 0, 0.4), false).receiveShadow = true;
+    /* relieve de la arena: granos y hoyitos que la luz de la tarde resalta (mapa de normales que se repite) */
+    const relieveT = tex(512, 512, (g, w, h) => {
+      g.fillStyle = '#808080'; g.fillRect(0, 0, w, h);
+      for (let k = 0; k < 260; k++) { const x = rnd() * w, y = rnd() * h, r = 8 + rnd() * 34, cl = rnd() < .5 ? 255 : 0; for (let ox = -w; ox <= w; ox += w) for (let oy = -h; oy <= h; oy += h) { const gr = g.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, r); gr.addColorStop(0, 'rgba(' + cl + ',' + cl + ',' + cl + ',.16)'); gr.addColorStop(1, 'rgba(' + cl + ',' + cl + ',' + cl + ',0)'); g.fillStyle = gr; g.fillRect(x + ox - r, y + oy - r, 2 * r, 2 * r); } }
+      for (let k = 0; k < 5200; k++) { const v = rnd() < .55 ? 255 : 0; g.fillStyle = 'rgba(' + v + ',' + v + ',' + v + ',' + (.12 + rnd() * .3).toFixed(2) + ')'; g.beginPath(); g.arc(rnd() * w, rnd() * h, .7 + rnd() * rnd() * 3.2, 0, TAU); g.fill(); }
+      const src = g.getImageData(0, 0, w, h), a = src.data, out = g.createImageData(w, h), d = out.data, H = (x, y) => a[(((y + h) % h) * w + ((x + w) % w)) * 4];
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const dx = (H(x + 1, y) - H(x - 1, y)) / 255 * 3.2, dy = (H(x, y + 1) - H(x, y - 1)) / 255 * 3.2, l = Math.hypot(dx, dy, 1), o = (y * w + x) * 4; d[o] = (-dx / l * .5 + .5) * 255; d[o + 1] = (dy / l * .5 + .5) * 255; d[o + 2] = (1 / l * .5 + .5) * 255; d[o + 3] = 255; }
+      g.putImageData(out, 0, 0);
+    }, 8, 8);
+    relieveT.encoding = THREE.LinearEncoding;
+    mesh(scene, plano(SUELO, SUELO), std({ map: tierraT, normalMap: relieveT, normalScale: new THREE.Vector2(0.75, 0.75), roughness: 1, metalness: 0, envMapIntensity: .25 }), V(0, 0, 0.4), false).receiveShadow = true;
+    extras.push(relieveT);
     const vinT = tex(256, 256, (g, w) => { const gr = g.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2); gr.addColorStop(0, 'rgba(42,26,15,0)'); gr.addColorStop(.52, 'rgba(42,26,15,0)'); gr.addColorStop(.8, 'rgba(42,26,15,.7)'); gr.addColorStop(.97, 'rgba(42,26,15,1)'); gr.addColorStop(1, 'rgba(42,26,15,1)'); g.fillStyle = gr; g.fillRect(0, 0, w, w); });
     mesh(scene, plano(SUELO + 0.1, SUELO + 0.1), new THREE.MeshBasicMaterial({ map: vinT, transparent: true, depthWrite: false }), V(0, 0.02, 0.4), false).renderOrder = 5;
     /* círculo de tiza, pintado a mano */
@@ -267,17 +310,35 @@
     const LUZ = V(-SOL.x, 0, -SOL.z).normalize();           // hacia dónde cae la sombra en el suelo
 
     /* ---------------- canicas ---------------- */
-    const esfG = new THREE.SphereGeometry(BR, 36, 26), facG = new THREE.IcosahedronGeometry(BR * 1.03, 1);
-    const mats = {}, extras = [];
+    const esfG = new THREE.SphereGeometry(BR, 40, 26), dentroG = new THREE.SphereGeometry(BR * 0.8, 22, 14), facG = new THREE.IcosahedronGeometry(BR * 1.03, 1);
+    const mats = {}, todosM = [];
+    /* Lo que se ve A TRAVÉS del vidrio: un cubo pintado (cielo arriba, tierra abajo con el foco de luz que concentra la canica)
+       que se mira con refracción. No cuesta nada: son seis dibujitos de 128 px. */
+    const caraC = dib => { const c = document.createElement('canvas'); c.width = c.height = 128; dib(c.getContext('2d'), 128); return c; };
+    const radial = (g, w, x, y, r, paradas) => { const gr = g.createRadialGradient(x, y, 0, x, y, r); paradas.forEach(q => gr.addColorStop(q[0], q[1])); g.fillStyle = gr; g.fillRect(0, 0, w, w); };
+    const cLado = caraC((g, w) => { const gr = g.createLinearGradient(0, 0, 0, w); gr.addColorStop(0, '#a9d4ff'); gr.addColorStop(.44, '#fffaf0'); gr.addColorStop(.56, '#e6dccc'); gr.addColorStop(1, '#b4a694'); g.fillStyle = gr; g.fillRect(0, 0, w, w); });
+    const cArriba = caraC((g, w) => radial(g, w, w * .5, w * .5, w * .75, [[0, '#ffffff'], [.35, '#d6ebff'], [1, '#93c6f8']]));
+    const cAbajo = caraC((g, w) => { radial(g, w, w * .5, w * .5, w * .72, [[0, '#ffffff'], [.25, '#f8f2e8'], [.55, '#e0d6c8'], [.85, '#bcae9e'], [1, '#9c8e7e']]); g.globalCompositeOperation = 'lighter'; radial(g, w, w * .4, w * .38, w * .2, [[0, 'rgba(255,255,255,.75)'], [1, 'rgba(255,255,255,0)']]); });
+    const cubo = new THREE.CubeTexture([cLado, cLado, cArriba, cAbajo, cLado, cLado]); cubo.encoding = THREE.sRGBEncoding; cubo.mapping = THREE.CubeRefractionMapping; cubo.needsUpdate = true; extras.push(cubo);
+    /* la cáscara: vidrio pulido que solo deja ver sus reflejos (lo demás es transparente) */
+    const cascaraM = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.04, metalness: 0, transmission: 1, transparent: true, envMapIntensity: 1.5, clearcoat: 1, clearcoatRoughness: 0.03 });
+    todosM.push(cascaraM);
     function matCanica(estilo, dueno, tir) {
       const k = estilo + '|' + dueno + '|' + (tir ? 1 : 0); if (mats[k]) return mats[k];
-      const P = PROPS[estilo], c = colores[dueno % colores.length] || COL[0];
+      const P = PROPS[estilo], c = colores[dueno % colores.length] || COL[0], q = { facetas: !!P.facetas, color: lin(c), metal: P.m, base: null, dentro: null };
       OJ.semilla(101 + dueno * 13 + ESTILOS.indexOf(estilo) * 7 + (tir ? 3 : 0));
-      const t = tex(512, 256, (g, w, h) => { PINTA[estilo](g, w, h, c, OJ.rnd); if (tir) aroTirito(g, w, h); });
-      const m = std({ map: t, roughness: P.r, metalness: P.m, envMapIntensity: P.env, flatShading: !!P.facetas });
-      if (P.emi) { m.emissive = new THREE.Color(0xffffff); m.emissiveMap = t; m.emissiveIntensity = P.emi; }       // el vidrio deja pasar la luz
-      m.userData.facetas = !!P.facetas; m.userData.color = lin(c);
-      return (mats[k] = m);
+      if (P.vidrio != null) {      // vidrio: fondo refractado teñido del color del cristal + lo de adentro + la cáscara
+        q.base = new THREE.MeshBasicMaterial({ envMap: cubo, color: lin(P.vidrio ? mz(P.vidrio, c, .12) : mz(c, '#ffffff', .2)), refractionRatio: 0.74, transparent: true, depthWrite: false });
+        const t = tex(512, 256, (g, w, h) => { ADENTRO[estilo](g, w, h, c, OJ.rnd); if (tir) aroTirito(g, w, h); });
+        q.dentro = std({ map: t, alphaTest: 0.4, transparent: true, side: THREE.DoubleSide, roughness: P.r, metalness: 0, envMapIntensity: P.env, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: P.emi });
+        todosM.push(q.base, q.dentro);
+      } else {
+        const t = tex(512, 256, (g, w, h) => { PINTA[estilo](g, w, h, c, OJ.rnd); if (tir) aroTirito(g, w, h); });
+        const m = q.base = new THREE.MeshPhysicalMaterial({ map: t, roughness: P.r, metalness: P.m, envMapIntensity: P.env, flatShading: !!P.facetas, clearcoat: P.cc || 0, clearcoatRoughness: 0.03 });
+        if (P.emi) { m.emissive = new THREE.Color(0xffffff); m.emissiveMap = t; m.emissiveIntensity = P.emi; }       // deja pasar la luz
+        todosM.push(m);
+      }
+      return (mats[k] = q);
     }
     const causG = plano(BR * 3.2, BR * 3.2), sombG = plano(BR * 3, BR * 3);
     const sombT = tex(64, 64, (g, w) => { const gr = g.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2); gr.addColorStop(0, 'rgba(20,10,4,.6)'); gr.addColorStop(.5, 'rgba(20,10,4,.3)'); gr.addColorStop(1, 'rgba(20,10,4,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, w); });
@@ -289,12 +350,13 @@
       objs.forEach(soltar); objs = []; porId = new Map(); tiro = null; view.guia(null); manoS.vis = false;
       (lista || []).forEach((c, i) => {
         const dueno = (c['dueño'] != null ? c['dueño'] : c.dueno) | 0, est = PROPS[c.estilo] ? c.estilo : estiloBase, mat = matCanica(est, dueno, !!c.tirito);
-        const m = mesh(scene, mat.userData.facetas ? facG : esfG, mat, V(+c.x || 0, BR, +c.z || 0)); m.receiveShadow = false;
+        const m = mesh(scene, mat.facetas ? facG : esfG, mat.base, V(+c.x || 0, BR, +c.z || 0)); m.receiveShadow = false;
+        if (mat.dentro) { mesh(m, dentroG, mat.dentro, null, false); mesh(m, esfG, cascaraM, null, false); }      // se dibujan en este orden: fondo, lo de adentro y la cáscara
         m.quaternion.setFromEuler(new THREE.Euler(rnd() * TAU, rnd() * TAU, rnd() * TAU));
         /* luz de color que el vidrio concentra en el suelo, del lado de la sombra */
-        const cau = mesh(scene, causG, new THREE.MeshBasicMaterial({ map: OJ.dotTex, color: mat.userData.color, transparent: true, opacity: mat.metalness > .5 ? .25 : .7, depthWrite: false, blending: THREE.AdditiveBlending }), V(0, 0.008, 0), false); cau.renderOrder = 3;
+        const cau = mesh(scene, causG, new THREE.MeshBasicMaterial({ map: OJ.dotTex, color: mat.color, transparent: true, opacity: mat.metal > .5 ? .25 : .7, depthWrite: false, blending: THREE.AdditiveBlending }), V(0, 0.008, 0), false); cau.renderOrder = 3;
         const som = mesh(scene, sombG, sombM, V(0, 0.006, 0), false); som.renderOrder = 2;
-        const o = { id: c.id, dueno, tir: !!c.tirito, i, m, cau, som, px: +c.x || 0, pz: +c.z || 0, y: 0, vy: 0, salto: 0, anim: null, dentro: false, s: 1 };
+        const o = { id: c.id, dueno, tir: !!c.tirito, i, m, col: mat.color, cau, som, px: +c.x || 0, pz: +c.z || 0, y: 0, vy: 0, salto: 0, anim: null, dentro: false, s: 1 };
         objs.push(o); porId.set(c.id, o);
       });
       fis.poner(lista); objs.forEach(o => { const b = fis.b[o.i]; o.dentro = b.x * b.x + b.z * b.z < RC * RC; });
@@ -340,7 +402,7 @@
       conf.instanceColor.needsUpdate = true; conf.visible = true;
     }
     view.celebrar = function (id) {
-      const o = porId.get(id), b = o ? fis.b[o.i] : null, x = b ? b.x : 0, z = b ? b.z : 0, c = o ? o.m.material.userData.color : ORO;
+      const o = porId.get(id), b = o ? fis.b[o.i] : null, x = b ? b.x : 0, z = b ? b.z : 0, c = o ? o.col : ORO;
       confeti(x, z, 70, [c, c, BLANCO, ORO, lin(0xff5a7a), lin(0x4ad2ff)]); destello(x, 0.15, z, 40, ORO, 1.6);
       if (o) { o.salto = 3; o.vy = 2.4; }
       OJ.snd.punto(); OJ.vib(30);
@@ -385,6 +447,18 @@
       puntos.instanceMatrix.needsUpdate = true; puntos.visible = true; aro.visible = true;
     };
 
+    /* ---------------- el surco que deja el tirito en la arena (se borra solo) ---------------- */
+    const NH = 110, hP = new Float32Array(NH * 12), hG = new THREE.BufferGeometry();
+    { const ix = []; for (let k = 0; k < NH; k++) ix.push(k * 4, k * 4 + 2, k * 4 + 1, k * 4 + 1, k * 4 + 2, k * 4 + 3); hG.setAttribute('position', new THREE.BufferAttribute(hP, 3)); hG.setIndex(ix); hG.setDrawRange(0, 0); }
+    const surco = mesh(scene, hG, new THREE.MeshBasicMaterial({ color: lin(0x4a2c12), transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }), null, false); surco.frustumCulled = false; surco.renderOrder = 0.5;
+    const hS = { n: 0, x: 0, z: 0, op: 0 };
+    function surcoHasta(x, z) {
+      const dx = x - hS.x, dz = z - hS.z, d = Math.hypot(dx, dz); if (d < 0.045 || hS.n >= NH) return;
+      const ox = -dz / d * BR * 0.3, oz = dx / d * BR * 0.3, o = hS.n++ * 12, y = 0.003;
+      hP[o] = hS.x - ox; hP[o + 1] = y; hP[o + 2] = hS.z - oz; hP[o + 3] = hS.x + ox; hP[o + 4] = y; hP[o + 5] = hS.z + oz; hP[o + 6] = x - ox; hP[o + 7] = y; hP[o + 8] = z - oz; hP[o + 9] = x + ox; hP[o + 10] = y; hP[o + 11] = z + oz;
+      hS.x = x; hS.z = z; hG.setDrawRange(0, hS.n * 6); hG.attributes.position.needsUpdate = true;
+    }
+
     /* ---------------- el tiro ---------------- */
     let tiro = null, tt = 0, sonT = 0;
     function alChocar(tipo, vn, i, j) {
@@ -397,7 +471,7 @@
     view.tirar = function (id, ang, fuerza, cb) {
       const o = porId.get(id); if (!o || tiro || !fis.tirar(id, ang, fuerza)) return false;
       view.guia(null);
-      const b = fis.b[o.i]; tiro = { cb, acc: 0, t: 0, id, rastro: 0 };
+      const b = fis.b[o.i]; tiro = { cb, acc: 0, t: 0, id, rastro: 0 }; hS.n = 0; hS.x = b.x; hS.z = b.z; hS.op = 0.13; hG.setDrawRange(0, 0);
       if (!manoS.vis || manoS.id !== id) { manoS.id = id; manoS.ang = ang; manoS.f = fuerza; manoS.fa = fuerza; manoS.k = Math.max(manoS.k, .85); }
       manoS.vis = false; manoS.golpe = 0; manoS.ang = ang; manoS.x = b.x; manoS.z = b.z;
       OJ.snd.taco(0.35 + fuerza * 0.65); nube(b.x - Math.sin(ang) * BR, b.z + Math.cos(ang) * BR, 5 + fuerza * 5 | 0, 0.7 + fuerza);
@@ -441,21 +515,23 @@
         while (tiro.acc >= DT && n < 14) { vivo = fis.paso(alChocar); tiro.acc -= DT; n++; if (!vivo) break; }
         if (n >= 14) tiro.acc = 0;
         /* polvito que levanta la canica rápida y chispa al cruzar la raya de tiza */
-        const q = fis.b[porId.get(tiro.id).i], vq = Math.hypot(q.vx, q.vz);
+        const q = fis.b[porId.get(tiro.id).i], vq = Math.hypot(q.vx, q.vz); surcoHasta(q.x, q.z);
         tiro.rastro += vq * dt; if (tiro.rastro > 0.16 && vq > 1.2) { tiro.rastro = 0; chispa(q.x, 0.03, q.z, (Math.random() - .5) * .3, .2 + Math.random() * .3, (Math.random() - .5) * .3, POLVO, .5, .5); }
-        objs.forEach(o => { const b = fis.b[o.i]; if (!b.on) return; const d = b.x * b.x + b.z * b.z < RC * RC; if (d !== o.dentro) { o.dentro = d; if (!d && !o.tir) { destello(b.x, BR, b.z, 14, o.m.material.userData.color, 1); nube(b.x, b.z, 5, 1); } } });
+        objs.forEach(o => { const b = fis.b[o.i]; if (!b.on) return; const d = b.x * b.x + b.z * b.z < RC * RC; if (d !== o.dentro) { o.dentro = d; if (!d && !o.tir) { destello(b.x, BR, b.z, 14, o.col, 1); nube(b.x, b.z, 5, 1); } } });
         if (!vivo || tiro.t > 14) {
           fis.b.forEach(b => { b.vx = b.vz = 0; });
           const cb = tiro.cb, res = fis.resultado(); tiro = null; if (cb) cb(res);
         }
       }
+      if (!tiro && hS.op > 0) hS.op = Math.max(0, hS.op - dt * 0.035);
+      surco.material.opacity = hS.op; surco.visible = hS.op > 0.003;
       /* saltos y canicas que salen del juego */
       objs.forEach(o => {
         if (o.anim) {
           const a = o.anim; a.t += dt / 0.7; const u = Math.min(a.t, 1), b = fis.b[o.i];
           o.y = Math.sin(u * Math.PI * .5) * 0.7; o.s = u < .6 ? 1 + .25 * Math.sin(u / .6 * Math.PI) : Math.max(0.001, 1 - (u - .6) / .4);
           qd.setFromAxisAngle(eje.set(0, 1, 0), dt * 14); o.m.quaternion.premultiply(qd);
-          if (Math.random() < .6) chispa(b.x + (Math.random() - .5) * .1, BR + o.y, b.z + (Math.random() - .5) * .1, (Math.random() - .5) * .5, Math.random() * .6, (Math.random() - .5) * .5, Math.random() < .5 ? ORO : o.m.material.userData.color, .5, 1.5);
+          if (Math.random() < .6) chispa(b.x + (Math.random() - .5) * .1, BR + o.y, b.z + (Math.random() - .5) * .1, (Math.random() - .5) * .5, Math.random() * .6, (Math.random() - .5) * .5, Math.random() < .5 ? ORO : o.col, .5, 1.5);
           if (u >= 1) { b.on = false; o.m.visible = false; o.anim = null; o.y = 0; destello(b.x, 0.7, b.z, 18, ORO, 1.2); const cb = a.cb; if (cb) cb(); }
         } else if (o.y > 0 || o.vy !== 0) {
           o.vy -= 9.8 * dt; o.y += o.vy * dt;
@@ -507,7 +583,7 @@
       cam.position.set(fx, SE * dist, cz + CE * dist); cam.lookAt(fx, 0, cz);
     };
 
-    view.dispose = function () { objs.forEach(o => o.cau.material.dispose()); extras.forEach(t => t.dispose()); Object.keys(mats).forEach(k => { mats[k].map.dispose(); mats[k].dispose(); }); if (sol.shadow.map) sol.shadow.map.dispose(); conf.dispose(); puntos.dispose(); piedras.dispose(); OJ.liberar(scene); };
+    view.dispose = function () { objs.forEach(o => o.cau.material.dispose()); extras.forEach(t => t.dispose()); todosM.forEach(m => { if (m.map) m.map.dispose(); m.dispose(); }); if (sol.shadow.map) sol.shadow.map.dispose(); conf.dispose(); puntos.dispose(); piedras.dispose(); OJ.liberar(scene); };
 
     /* una partida de muestra para que nunca se vea vacío; el juego llama armar() con lo suyo */
     view.muestra = function () {

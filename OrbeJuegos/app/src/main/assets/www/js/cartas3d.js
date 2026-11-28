@@ -35,6 +35,7 @@
  *   v.mazoEn(x, y)  v.descarteEn(x, y)  v.centroEn(x, y)   true/true/índice de la carta de la mesa (-1) bajo el dedo
  *   v.asiento(j)                     → { x, y } en píxeles del puesto del jugador j (para poner nombres o puntos en HTML)
  *   v.reiniciar()                    limpia la mesa para otra mano
+ *   v.apuesta(j, n)                  (opcional, veintiuna) pila de fichas 3D frente al jugador j: n fichas apostadas; 0 la quita
  *   v.celebrar()                     confeti
  *   v.ocupado()                      true mientras hay una animación en curso
  * Después de robar/descartar/jugarAlCentro con j = 0 la mano ya queda al día; igual se puede llamar a mano() para marcar jugables.
@@ -70,6 +71,13 @@
       g.lineWidth = Math.max(1, s * .05); g.strokeStyle = '#9a6200'; g.beginPath(); g.arc(0, 0, s * .7, 0, DOS_PI); g.stroke();
       g.fillStyle = '#a86a00'; g.beginPath(); for (let i = 0; i < 16; i++) { const a = i * PI / 8, r = i % 2 ? s * .24 : s * .58; g.lineTo(Math.sin(a) * r, -Math.cos(a) * r); } g.closePath(); g.fill();
       g.fillStyle = '#ffe58a'; disco(g, 0, 0, s * .15);
+      if (s > 18) {                         // cordoncillo, rayos finos y brillo del canto
+        g.fillStyle = '#8a5600'; for (let i = 0; i < 28; i++) { const a = i * DOS_PI / 28; disco(g, Math.sin(a) * s * .845, -Math.cos(a) * s * .845, s * .032); }
+        g.strokeStyle = 'rgba(255,236,150,.9)'; g.lineWidth = Math.max(1, s * .035); g.beginPath(); for (let i = 0; i < 8; i++) { const a = i * PI / 4; g.moveTo(Math.sin(a) * s * .2, -Math.cos(a) * s * .2); g.lineTo(Math.sin(a) * s * .5, -Math.cos(a) * s * .5); } g.stroke();
+        g.strokeStyle = '#7a4a00'; g.lineWidth = Math.max(1, s * .04); g.beginPath(); g.arc(0, 0, s * .15, 0, DOS_PI); g.stroke();
+      }
+      g.strokeStyle = 'rgba(255,255,255,.8)'; g.lineWidth = Math.max(1.2, s * .07); g.lineCap = 'round'; g.beginPath(); g.arc(0, 0, s * .93, PI * 1.08, PI * 1.42); g.stroke();
+      g.strokeStyle = 'rgba(90,50,0,.35)'; g.beginPath(); g.arc(0, 0, s * .93, PI * .08, PI * .42); g.stroke();
       g.restore();
     },
     copas(g, x, y, s) {
@@ -83,6 +91,14 @@
       g.fillStyle = '#f6d25a'; g.strokeStyle = '#7a4a00'; g.beginPath(); g.ellipse(0, -s * .78, s * .74, s * .18, 0, 0, DOS_PI); g.fill(); g.stroke();
       g.fillStyle = '#8a1022'; g.beginPath(); g.ellipse(0, -s * .77, s * .52, s * .09, 0, 0, DOS_PI); g.fill();
       g.strokeStyle = 'rgba(255,224,130,.95)'; g.lineWidth = Math.max(1, s * .07); g.beginPath(); g.moveTo(-s * .6, -s * .28); g.quadraticCurveTo(0, -s * .06, s * .6, -s * .28); g.stroke();
+      g.fillStyle = 'rgba(255,255,255,.42)'; g.beginPath(); g.ellipse(-s * .44, -s * .3, s * .09, s * .3, .12, 0, DOS_PI); g.fill();      // brillo del cuenco
+      g.fillStyle = 'rgba(80,0,14,.28)'; g.beginPath(); g.ellipse(s * .46, -s * .22, s * .1, s * .32, -.14, 0, DOS_PI); g.fill();
+      if (s > 18) {                         // piedras del cuenco y filo del pie
+        g.strokeStyle = '#7a4a00'; g.lineWidth = Math.max(1, s * .04);
+        [[-s * .3, '#3aa0e8'], [0, '#fff3b0'], [s * .3, '#3ac878']].forEach(q => { g.fillStyle = q[1]; g.beginPath(); g.arc(q[0], -s * (.17 - Math.abs(q[0]) / s * .12), s * .065, 0, DOS_PI); g.fill(); g.stroke(); });
+        g.strokeStyle = 'rgba(255,246,200,.85)'; g.lineWidth = Math.max(1, s * .045); g.beginPath(); g.moveTo(-s * .36, s * .9); g.lineTo(s * .2, s * .9); g.stroke();
+        g.beginPath(); g.arc(0, -s * .78, s * .62, PI * 1.08, PI * 1.45); g.stroke();
+      }
       g.restore();
     },
     espadas(g, x, y, s) {
@@ -93,6 +109,13 @@
       g.fillStyle = '#e9b93a'; g.strokeStyle = '#7a4a00'; rr(g, -s * .58, s * .35, s * 1.16, s * .18, s * .08); g.fill(); g.stroke();
       g.fillStyle = '#8a1a2a'; rr(g, -s * .11, s * .53, s * .22, s * .27, s * .04); g.fill(); g.stroke();
       g.fillStyle = '#e9b93a'; g.beginPath(); g.arc(0, s * .87, s * .14, 0, DOS_PI); g.fill(); g.stroke();
+      g.beginPath(); g.arc(-s * .58, s * .44, s * .09, 0, DOS_PI); g.fill(); g.stroke(); g.beginPath(); g.arc(s * .58, s * .44, s * .09, 0, DOS_PI); g.fill(); g.stroke();      // remates de la guarda
+      g.strokeStyle = 'rgba(20,58,128,.7)'; g.lineWidth = Math.max(1, s * .035); g.beginPath(); g.moveTo(0, -s * .86); g.lineTo(0, s * .34); g.stroke();                               // nervio de la hoja
+      g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = Math.max(1, s * .04); g.lineCap = 'round'; g.beginPath(); g.moveTo(-s * .11, -s * .6); g.lineTo(-s * .09, s * .26); g.stroke();
+      if (s > 18) {
+        g.strokeStyle = 'rgba(255,246,200,.9)'; g.beginPath(); g.moveTo(-s * .46, s * .4); g.lineTo(s * .3, s * .4); g.stroke();
+        g.strokeStyle = 'rgba(255,220,150,.75)'; g.lineWidth = Math.max(1, s * .03); for (let i = 0; i < 3; i++) { const yy = s * (.59 + i * .07); g.beginPath(); g.moveTo(-s * .1, yy); g.lineTo(s * .1, yy + s * .04); g.stroke(); }
+      }
       g.restore();
     },
     bastos(g, x, y, s) {
@@ -106,6 +129,12 @@
       g.closePath(); g.fill(); g.stroke();
       g.fillStyle = '#e9c98a'; g.strokeStyle = '#6a4a1a'; g.beginPath(); g.ellipse(0, s * .93, s * .2, s * .07, 0, 0, DOS_PI); g.fill(); g.stroke();
       g.strokeStyle = 'rgba(8,50,20,.55)'; g.lineWidth = Math.max(1, s * .05); g.beginPath(); g.moveTo(-s * .08, -s * .7); g.lineTo(-s * .04, s * .1); g.moveTo(s * .14, -s * .5); g.lineTo(s * .08, s * .5); g.stroke();
+      g.strokeStyle = 'rgba(214,255,190,.75)'; g.lineWidth = Math.max(1, s * .06); g.lineCap = 'round'; g.beginPath(); g.moveTo(-s * .24, -s * .74); g.quadraticCurveTo(-s * .22, -s * .9, -s * .04, -s * .92); g.moveTo(-s * .24, -s * .6); g.lineTo(-s * .17, s * .1); g.stroke();      // brillo del lomo
+      if (s > 18) {                         // nudos de la madera y brotes
+        g.fillStyle = '#145a26'; g.strokeStyle = '#0c3c18'; g.lineWidth = Math.max(1, s * .035);
+        [[s * .12, -s * .64, .3], [-s * .02, s * .28, -.2], [s * .06, -s * .12, .1]].forEach(q => { g.beginPath(); g.ellipse(q[0], q[1], s * .07, s * .11, q[2], 0, DOS_PI); g.fill(); g.stroke(); });
+        g.fillStyle = '#8ad86a'; [[-s * .5, -s * .62], [s * .5, -s * .18], [-s * .42, s * .16], [s * .4, s * .6]].forEach(q => { g.beginPath(); g.arc(q[0], q[1], s * .06, 0, DOS_PI); g.fill(); g.stroke(); });
+      }
       g.restore();
     }
   };
@@ -158,9 +187,17 @@
   /* ---------------- cara de una carta (se dibuja en un lienzo de 320 x 496) ---------------- */
   function pintaCara(carta) {
     return (g) => {
-      const W = 320, H = 496, col = TINTA[carta.palo], palo = PALO[carta.palo], n = carta.n;
-      const gr = g.createLinearGradient(0, 0, W, H); gr.addColorStop(0, '#fffdf6'); gr.addColorStop(1, '#f6f0e0'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
-      g.strokeStyle = col; g.globalAlpha = 0.6; g.lineWidth = 3; rr(g, 9, 9, W - 18, H - 18, 20); g.stroke(); g.globalAlpha = 1;
+      const W = 320, H = 496, col = TINTA[carta.palo], dib = PALO[carta.palo], n = carta.n;
+      const palo = (gg, x, y, s) => {       // cada palo con una sombra suave debajo: se ve impreso en relieve
+        const so = gg.createRadialGradient(x + s * .05, y + s * .13, s * .35, x + s * .05, y + s * .13, s * 1.22); so.addColorStop(0, 'rgba(70,44,10,.3)'); so.addColorStop(1, 'rgba(70,44,10,0)');
+        gg.fillStyle = so; gg.fillRect(x - s * 1.3, y - s * 1.2, s * 2.7, s * 2.7); dib(gg, x, y, s);
+      };
+      const gr = g.createLinearGradient(0, 0, W, H); gr.addColorStop(0, '#fffefa'); gr.addColorStop(.55, '#fcf8ec'); gr.addColorStop(1, '#f5eddb'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+      g.lineWidth = 0.6;                    // fibra del papel
+      for (let k = 0; k < 420; k++) { const x = OJ.rnd() * W, y = OJ.rnd() * H, a = OJ.rnd() * 6.3, l = 2 + OJ.rnd() * 7; g.strokeStyle = k % 3 ? 'rgba(140,110,60,.055)' : 'rgba(255,255,255,.5)'; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); }
+      const orla = g.createRadialGradient(W / 2, H / 2, H * .3, W / 2, H / 2, H * .64); orla.addColorStop(0, 'rgba(150,116,60,0)'); orla.addColorStop(1, 'rgba(150,116,60,.1)'); g.fillStyle = orla; g.fillRect(0, 0, W, H);
+      g.strokeStyle = col; g.globalAlpha = 0.9; g.lineWidth = 3.6; rr(g, 9, 9, W - 18, H - 18, 20); g.stroke();
+      g.globalAlpha = 0.5; g.lineWidth = 1.3; rr(g, 15.5, 15.5, W - 31, H - 31, 15); g.stroke(); g.globalAlpha = 1;
       const k = PINTAS[carta.palo]; g.fillStyle = '#fbf8ec';                 // «pintas»: cortes en el filete que dicen el palo
       for (let i = 0; i < k; i++) { const x = W * (i + 1) / (k + 1); g.fillRect(x - 9, 5, 18, 9); g.fillRect(x - 9, H - 14, 18, 9); }
       const indice = () => {
@@ -261,7 +298,7 @@
     scene.add(cam); OJ.semilla(83); scene.background = new THREE.Color(0x050806);
     const camBase = V(0, Math.cos(INCL) * DIST, Math.sin(INCL) * DIST);
     const propios = [], guarda = o => { propios.push(o); return o; };
-    const TW = OJ.HD ? 512 : 256, TH = 512;
+    const TW = OJ.HD ? 512 : 256, TH = OJ.HD ? 768 : 512;      // en alta la carta queda igual de nítida a lo ancho y a lo alto
     /* fracciones de la pantalla donde va cada cosa */
     const SX = [[0.5], [0.27, 0.73], [0.18, 0.5, 0.82]][NR - 1];
     const F = { rivY: 0.245, pilaY: 0.415, mazoX: 0.36, descX: 0.64, cenY: 0.552, manoY: 0.728, baranda: 0.118, repisa: 0.868, montY: 0.324, mont0X: 0.885, mont0Y: 0.553 };
@@ -291,12 +328,22 @@
     const tablaG = OJ.cajaRedonda(48, 0.5, 12, 0.16, 5);
     const repisa = new THREE.Mesh(tablaG, maderaM), baranda = new THREE.Mesh(tablaG, maderaM);
     [repisa, baranda].forEach(m => { m.castShadow = true; m.receiveShadow = true; scene.add(m); });
-    const oroM = std({ color: 0xe0ad4a, metalness: 1, roughness: 0.3, envMapIntensity: 1.3 });
-    const fileteG = new THREE.BoxGeometry(48, 0.04, 0.09), filete1 = new THREE.Mesh(fileteG, oroM), filete2 = new THREE.Mesh(fileteG, oroM); scene.add(filete1); scene.add(filete2);
+    /* filete de latón en media caña (el latón no debe verse blanco bajo la lámpara) */
+    const oroM = std({ color: 0xc9902e, metalness: 1, roughness: 0.46, envMapIntensity: 0.62 });
+    const fileteG = new THREE.CylinderGeometry(0.055, 0.055, 48, 10, 1, false, 0, PI).rotateZ(PI / 2), filete1 = new THREE.Mesh(fileteG, oroM), filete2 = new THREE.Mesh(fileteG, oroM); scene.add(filete1); scene.add(filete2);
     const bordeT = tex(8, 64, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(0,0,0,.72)'); gr.addColorStop(0.35, 'rgba(0,0,0,.3)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
     const GQ = new THREE.PlaneGeometry(1, 1).rotateX(-PI / 2);
     const bordeM = new THREE.MeshBasicMaterial({ map: bordeT, transparent: true, depthWrite: false });
     const sombraAb = new THREE.Mesh(GQ, bordeM), sombraArr = new THREE.Mesh(GQ, bordeM); scene.add(sombraAb); scene.add(sombraArr);
+    /* estampado del paño: un óvalo de doble línea con un sol al centro, alrededor del mazo y el descarte */
+    const motivoT = tex(1024, 512, (g, w, h) => {
+      g.strokeStyle = '#fff'; g.fillStyle = '#fff'; g.lineWidth = 7; rr(g, 16, 16, w - 32, h - 32, h / 2 - 16); g.stroke(); g.lineWidth = 2.5; rr(g, 34, 34, w - 68, h - 68, h / 2 - 34); g.stroke();
+      sol(g, w / 2, h / 2, 46, '#fff', 'rgba(0,0,0,0)');
+      [[w / 2, 60], [w / 2, h - 60]].forEach(p => { g.beginPath(); g.moveTo(p[0], p[1] - 17); g.lineTo(p[0] + 11, p[1]); g.lineTo(p[0], p[1] + 17); g.lineTo(p[0] - 11, p[1]); g.closePath(); g.fill(); });
+      for (let i = 0; i < 9; i++) { const a = -PI / 2 + (i - 4) * 0.2; [-1, 1].forEach(l => disco(g, w / 2 + l * (w / 2 - 78) + l * (Math.cos(a) - 1) * 60, h / 2 + Math.sin(a + PI / 2) * 170, i === 4 ? 9 : 5)); }
+    });
+    const motivoM = new THREE.MeshBasicMaterial({ map: motivoT, color: esMadera ? 0x2a1206 : 0xfff0c8, transparent: true, opacity: esMadera ? 0.3 : 0.2, depthWrite: false });
+    const motivo = new THREE.Mesh(GQ, motivoM); scene.add(motivo); [motivoT, motivoM].forEach(guarda);
 
     /* ---------------- cartas ---------------- */
     const forma = new THREE.Shape(); { const w = 0.5, h = AL / 2, r = 0.075; forma.moveTo(-w + r, -h); forma.lineTo(w - r, -h); forma.absarc(w - r, -h + r, r, -PI / 2, 0, false); forma.lineTo(w, h - r); forma.absarc(w - r, h - r, r, 0, PI / 2, false); forma.lineTo(-w + r, h); forma.absarc(-w + r, h - r, r, PI / 2, PI, false); forma.lineTo(-w, -h + r); forma.absarc(-w + r, -h + r, r, PI, PI * 1.5, false); }
@@ -307,7 +354,7 @@
     const GH = new THREE.PlaneGeometry(1.36, AL + 0.36).rotateX(-PI / 2);
     const GP = new THREE.ExtrudeGeometry(forma, { depth: 1, bevelEnabled: false, curveSegments: 6 }).rotateX(-PI / 2);   // pila: y de 0 a 1
     const dorsoT = lienzo(TW, TH, pintaDorso(REV));
-    const dorsoO = { map: dorsoT, roughness: 0.5, metalness: 0, envMapIntensity: 0.18 };
+    const dorsoO = { map: dorsoT, roughness: 0.44, metalness: 0, envMapIntensity: 0.24 };
     if (REV === 'oro') Object.assign(dorsoO, { roughness: 0.32, metalness: 0.45, envMapIntensity: 0.9 });
     if (REV === 'neon' || REV === 'galaxia') Object.assign(dorsoO, { emissive: 0xffffff, emissiveMap: dorsoT, emissiveIntensity: REV === 'neon' ? 0.55 : 0.3 });
     const dorsoM = std(dorsoO), papelM = std({ color: 0xfbf8ee, roughness: 0.6, metalness: 0, envMapIntensity: 0.1 });
@@ -315,7 +362,7 @@
     const caras = {}, matsN = {}, matsG = {};
     function matCara(carta, gris) {       // un material por carta, en caché (y su versión gris para las que no se pueden jugar)
       const k = clave(carta);
-      if (!caras[k]) { caras[k] = guarda(lienzo(TW, TH, pintaCara(carta))); matsN[k] = guarda(std({ map: caras[k], roughness: 0.55, metalness: 0, envMapIntensity: 0.12 })); }
+      if (!caras[k]) { caras[k] = guarda(lienzo(TW, TH, pintaCara(carta))); matsN[k] = guarda(std({ map: caras[k], roughness: 0.46, metalness: 0, envMapIntensity: 0.2 })); }      // cartulina satinada
       if (gris && !matsG[k]) matsG[k] = guarda(std({ map: caras[k], color: 0x8a8782, roughness: 0.7, metalness: 0, envMapIntensity: 0.05 }));
       return gris ? matsG[k] : matsN[k];
     }
@@ -347,8 +394,8 @@
     function soltar(tw) { if (!tw) return; if (tw.bloquea) bloq--; if (tw.cb) { const f = tw.cb; tw.cb = null; f(); } }
     function fijar(c, d) {                // deja la carta ya en su sitio, sin animación
       const u = c.userData; soltar(u.tw); u.tw = null; const i = activos.indexOf(c); if (i >= 0) activos.splice(i, 1);
-      c.position.set(d.x, d.y, d.z); u.yaw = d.yaw || 0; c.rotation.y = u.yaw; u.flip = d.flip || 0; u.cu.rotation.z = PI * u.flip; c.scale.setScalar(d.e); u.d = d;
-      u.so.position.set(0, -0.007, 0);
+      c.position.set(d.x, d.y, d.z); u.yaw = d.yaw || 0; c.rotation.y = u.yaw; u.flip = d.flip || 0; u.cu.rotation.set(0, 0, PI * u.flip); c.scale.setScalar(d.e); u.d = d;
+      u.so.position.set(0, -0.007, 0); u.so.scale.setScalar(1);
     }
     /* mueve una carta a d = { x, y, z, yaw, flip, e }; o = { dur, espera, arco, cb, bloquea, snd } */
     function ir(c, d, o) {
@@ -364,10 +411,12 @@
         if (antes < 0 || !a.p0) { a.p0 = c.position.clone(); a.yaw0 = u.yaw; a.flip0 = u.flip; a.e0 = c.scale.x; if (a.snd) snd(a.snd); }
         const k = Math.min(a.t / a.dur, 1), s = k * k * (3 - 2 * k), d = a.d, alto = a.arco * 4 * k * (1 - k);
         c.position.set(a.p0.x + (d.x - a.p0.x) * s, a.p0.y + (d.y - a.p0.y) * s + alto, a.p0.z + (d.z - a.p0.z) * s);
-        u.yaw = a.yaw0 + ((d.yaw || 0) - a.yaw0) * s; c.rotation.y = u.yaw;
+        u.yaw = a.yaw0 + ((d.yaw || 0) - a.yaw0) * s; const incl = Math.min(alto, 0.9) * Math.cos(k * PI);      // sube de punta y baja de cola, como una carta lanzada
+        c.rotation.y = u.yaw + Math.sin(k * PI) * u.jit * Math.min(a.arco, 1) * 0.5; u.cu.rotation.x = -incl * 0.5;      // se inclina solo la carta: su sombra sigue plana sobre la mesa
         u.flip = a.flip0 + ((d.flip || 0) - a.flip0) * s; u.cu.rotation.z = PI * u.flip;
         const e = a.e0 + (d.e - a.e0) * s; c.scale.setScalar(e);
-        u.so.position.set(alto * 0.22 / e, -0.007 - alto / e, alto * 0.3 / e);
+        u.so.position.set(alto * 0.22 / e, -0.007 - alto / e, alto * 0.3 / e); u.so.scale.setScalar(1 + alto * 0.22);
+        if (k >= 1) { c.rotation.y = u.yaw; u.cu.rotation.x = 0; }
         if (k >= 1) { u.tw = null; activos.splice(i, 1); if (a.bloquea) bloq--; if (a.fin) snd(a.fin); if (a.cb) a.cb(); }
       }
     }
@@ -386,19 +435,27 @@
 
     /* ---------------- fichas y monedas a los lados ---------------- */
     const adorno = new THREE.Group(), adorno2 = new THREE.Group(); scene.add(adorno); scene.add(adorno2);
+    const matsFicha = {}; let fichaG0 = null, matFicha = null;
     {
-      const fichaG = new THREE.CylinderGeometry(0.42, 0.42, 0.1, 36), monedaG = new THREE.CylinderGeometry(0.34, 0.34, 0.055, 32);
-      const cantoT = c => tex(128, 16, (g, w, h) => { g.fillStyle = c; g.fillRect(0, 0, w, h); g.fillStyle = '#f6f1e2'; for (let i = 0; i < 8; i++) g.fillRect(i * 16 + 3, 2, 7, h - 4); g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(0, 0, w, 1.5); g.fillRect(0, h - 1.5, w, 1.5); });
-      const tapaT = c => tex(128, 128, (g, w) => {
+      const fichaG = new THREE.CylinderGeometry(0.42, 0.42, 0.1, 40), monedaG = new THREE.CylinderGeometry(0.34, 0.34, 0.055, 32);
+      const cantoT = c => tex(256, 32, (g, w, h) => { g.fillStyle = c; g.fillRect(0, 0, w, h); g.fillStyle = '#f6f1e2'; for (let i = 0; i < 8; i++) g.fillRect(i * 32 + 6, 4, 14, h - 8); g.fillStyle = 'rgba(0,0,0,.4)'; g.fillRect(0, 0, w, 3); g.fillRect(0, h - 3, w, 3); g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(0, h / 2 - 1, w, 2); });
+      const tapaT = c => tex(256, 256, (g, w) => {
+        g.save(); g.scale(2, 2);
         g.fillStyle = c; disco(g, 64, 64, 64); g.fillStyle = '#f6f1e2';
         for (let i = 0; i < 8; i++) { g.save(); g.translate(64, 64); g.rotate(i * PI / 4); g.fillRect(-9, -64, 18, 15); g.restore(); }
+        g.strokeStyle = 'rgba(0,0,0,.3)'; g.lineWidth = 1.5; g.beginPath(); g.arc(64, 64, 49.5, 0, DOS_PI); g.stroke();
         g.strokeStyle = '#f6f1e2'; g.lineWidth = 3; g.beginPath(); g.arc(64, 64, 40, 0, DOS_PI); g.stroke();
-        g.fillStyle = 'rgba(0,0,0,.18)'; disco(g, 64, 64, 37); sol(g, 64, 64, 26, '#f6f1e2', c); void w;
+        g.fillStyle = '#f6f1e2'; for (let i = 0; i < 16; i++) { const a = (i + .5) * PI / 8; disco(g, 64 + Math.sin(a) * 45, 64 - Math.cos(a) * 45, 1.7); }
+        const hd = g.createRadialGradient(54, 52, 4, 64, 64, 37); hd.addColorStop(0, 'rgba(255,255,255,.12)'); hd.addColorStop(1, 'rgba(0,0,0,.3)'); g.fillStyle = hd; disco(g, 64, 64, 37);
+        sol(g, 64, 64, 26, '#f6f1e2', c);
+        g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 2; g.beginPath(); g.arc(64, 64, 62.5, PI * 1.05, PI * 1.5); g.stroke(); g.restore(); void w;
       });
+      fichaG0 = fichaG;
+      matFicha = color => matsFicha[color] || (matsFicha[color] = (() => { const m = [std({ map: cantoT(color), roughness: 0.36, metalness: 0, envMapIntensity: 0.5 }), std({ map: tapaT(color), roughness: 0.36, metalness: 0, envMapIntensity: 0.5 })]; m.push(m[1]); m.forEach(x => { guarda(x); guarda(x.map); }); return m; })());
       const monT = tex(128, 128, g => { const gr = g.createRadialGradient(46, 42, 6, 64, 64, 64); gr.addColorStop(0, '#fff3b0'); gr.addColorStop(.5, '#f0c040'); gr.addColorStop(1, '#b8800c'); g.fillStyle = gr; disco(g, 64, 64, 64); g.strokeStyle = '#8a5a00'; g.lineWidth = 5; g.beginPath(); g.arc(64, 64, 58, 0, DOS_PI); g.stroke(); g.lineWidth = 2; g.beginPath(); g.arc(64, 64, 44, 0, DOS_PI); g.stroke(); sol(g, 64, 64, 34, '#a87008', '#f6d25a'); });
       const monM = [std({ color: 0xe0ad3a, metalness: 0.9, roughness: 0.32, envMapIntensity: 1.2 }), std({ map: monT, metalness: 0.75, roughness: 0.3, envMapIntensity: 1.1 })]; monM.push(monM[1]);
       const pila = (grupo, color, n, x, z) => {
-        const m = [std({ map: cantoT(color), roughness: 0.4, metalness: 0, envMapIntensity: 0.4 }), std({ map: tapaT(color), roughness: 0.4, metalness: 0, envMapIntensity: 0.4 })]; m.push(m[1]);
+        const m = matFicha(color);
         for (let i = 0; i < n; i++) { const f = OJ.mesh(grupo, fichaG, m, V(x + (OJ.rnd() - .5) * 0.05, 0.05 + i * 0.1, z + (OJ.rnd() - .5) * 0.05)); f.rotation.y = OJ.rnd() * 6.3; }
       };
       pila(adorno, '#c4122e', 6, 0, -0.62); pila(adorno, '#1a4fa8', 4, 0.12, 0.32); pila(adorno, '#1d1d24', 3, -0.08, 1.2);
@@ -406,6 +463,33 @@
       for (let i = 0; i < 5; i++) moneda((OJ.rnd() - .5) * 0.04, 0.03 + i * 0.056, -0.5 + (OJ.rnd() - .5) * 0.04);
       for (let i = 0; i < 3; i++) moneda(0.1 + (OJ.rnd() - .5) * 0.04, 0.03 + i * 0.056, 0.3);
       moneda(-0.12, 0.03, 1.02); moneda(0.14, 0.075, 1.2, 0.2);
+    }
+
+    /* apuestas (veintiuna): pilas de fichas 3D frente a cada jugador; cada ficha vale 5 y caen una tras otra */
+    const apu = [0, 1, 2, 3].map(() => ({ g: null, ms: [] })), COLAP = ['#c4122e', '#1a4fa8', '#1d1d24'];
+    function ponerApuestas() {
+      apu.forEach((a, j) => { if (!a.g || j > NR) return; const p = j ? P(SX[j - 1], F.rivY + 0.082) : P(0.8, 0.535); a.g.position.set(p.x, 0, p.z); a.g.scale.setScalar(L.U * (j ? 0.68 : 1)); });
+    }
+    view.apuesta = function (j, n) {
+      if (j < 0 || j > NR) return; const a = apu[j], cuantas = n > 0 ? clamp(Math.ceil(n / 5), 1, 15) : 0;
+      if (!a.g) { a.g = new THREE.Group(); scene.add(a.g); ponerApuestas(); }
+      while (a.ms.length > cuantas) a.g.remove(a.ms.pop());
+      while (a.ms.length < cuantas) {
+        const i = a.ms.length, col = Math.floor(i / 5), m = OJ.mesh(a.g, fichaG0, matFicha(COLAP[col % 3]), V(0, 0, 0));
+        m.userData = { x: (col - 1) * 0.92 + (Math.random() - .5) * 0.04, y: 0.05 + (i % 5) * 0.1, z: (col % 2) * 0.16 + (Math.random() - .5) * 0.04, t: -(i * 0.05), cae: true };
+        m.rotation.y = Math.random() * 6.3; m.visible = false; a.ms.push(m);
+      }
+      const cols = Math.ceil(cuantas / 5); a.ms.forEach(m => { m.userData.dx = (3 - cols) * 0.46; if (!m.userData.cae) m.position.x = m.userData.x + m.userData.dx; });
+    };
+    function caerFichas(dt) {
+      for (let j = 0; j <= NR; j++) for (let i = 0; i < apu[j].ms.length; i++) {
+        const m = apu[j].ms[i], u = m.userData; if (!u.cae) continue;
+        u.t += dt; if (u.t < 0) continue;
+        const k = Math.min(u.t / 0.24, 1), r = clamp((u.t - 0.24) / 0.14, 0, 1);
+        m.visible = true; m.position.set(u.x + u.dx, u.y + (1 - k * k) * 2.4 + Math.sin(r * PI) * 0.06 * (k >= 1 ? 1 : 0), u.z + (1 - k) * 1.6);
+        if (k >= 1 && !u.son) { u.son = true; snd('ficha'); }
+        if (r >= 1) u.cae = false;
+      }
     }
 
     /* ---------------- cámara y reparto de la pantalla ---------------- */
@@ -425,10 +509,12 @@
       pano.scale.set(mx * 2.5, 1, (e2.z - e0.z) * 1.25); pano.position.set(0, 0, (e0.z + e2.z) / 2); panoT.repeat.set(pano.scale.x / (esMadera ? 9 : 3.1), pano.scale.z / (esMadera ? 3 : 3.1));
       const zr = P(0.5, F.repisa, 0.5).z, zb = P(0.5, F.baranda, 0.5).z;
       repisa.position.set(0, 0.25, zr + 6); baranda.position.set(0, 0.25, zb - 6);
-      filete1.position.set(0, 0.512, zr + 0.3); filete2.position.set(0, 0.512, zb - 0.3);
+      filete1.position.set(0, 0.5, zr + 0.3); filete2.position.set(0, 0.5, zb - 0.3);
       sombraAb.scale.set(mx * 2.5, 1, -1.1); sombraAb.position.set(0, 0.01, zr - 0.5); sombraArr.scale.set(mx * 2.5, 1, 1.5); sombraArr.position.set(0, 0.01, zb + 0.7);
       L.mano.copy(P(0.5, F.manoY)); L.mazo.copy(P(F.mazoX, F.pilaY)); L.desc.copy(P(F.descX, F.pilaY)); L.cen.copy(P(0.5, F.cenY));
       L.riv = SX.map(x => P(x, F.rivY)); L.mont = [P(F.mont0X, F.mont0Y)].concat(SX.map(x => P(x, F.montY)));
+      motivo.position.set((L.mazo.x + L.desc.x) / 2, 0.007, L.mazo.z); motivo.scale.set(L.desc.x - L.mazo.x + L.ePila * 2.3, 1, L.ePila * AL * 1.42);
+      ponerApuestas();
       ranuras[0].position.set(L.mazo.x, 0.012, L.mazo.z); ranuras[1].position.set(L.desc.x, 0.012, L.desc.z); ranuras.forEach(m => m.scale.setScalar(L.ePila * 1.04));
       adorno.position.copy(P(0.085, F.pilaY)); adorno.scale.setScalar(U); adorno2.position.copy(P(0.915, F.pilaY)); adorno2.scale.setScalar(U);
     }
@@ -622,6 +708,7 @@
     };
     view.reiniciar = function () {
       manoC.forEach(quitar); manoC = []; riv.forEach(R => { R.cs.forEach(quitar); R.cs = []; R.abierta = false; }); cen.forEach(quitar); cen = []; desc.forEach(quitar); desc = [];
+      for (let j = 0; j <= NR; j++) if (apu[j].ms.length) view.apuesta(j, 0);
       jug = null; eleg = -1; grupoDe = []; mazoN = 0; turnoJ = -1; mont.forEach((m, j) => { m.n = 0; if (j <= NR) pintarMonton(j); }); pintarMazo(); pintarDescarte();
     };
     view.ocupado = () => bloq > 0;
@@ -661,7 +748,7 @@
     /* ---------------- bucle ---------------- */
     view.resize = function () { distribuir(); todo(); };
     view.update = function (dt) {
-      tt += dt; avanzar(dt);
+      tt += dt; avanzar(dt); caerFichas(dt);
       const late = 0.5 + 0.5 * Math.sin(tt * 5);
       for (const k in halos) halos[k].opacity = 0.62 + 0.33 * late;
       const o = turnoJ >= 0 ? 0.2 + 0.05 * Math.sin(tt * 3) : 0; focoM.opacity += (o - focoM.opacity) * (1 - Math.exp(-dt * 7)); foco.visible = focoM.opacity > 0.01;
