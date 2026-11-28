@@ -284,8 +284,8 @@
       for (let k = 0; k < 60; k++) { g.fillStyle = 'rgba(95,60,30,' + (0.3 + rnd() * .4).toFixed(2) + ')'; g.beginPath(); g.arc(rnd() * w, h * (.55 + rnd() * .45), 3 + rnd() * 10, 0, 6.3); g.fill(); }
     }) }), V(0, 2.3, -0.925), false);
     const acero = std({ color: 0xd4d9df, metalness: 1, roughness: .24 });
-    mesh(cancha, new THREE.TorusGeometry(0.22, 0.035, 16, 48), acero, V(0, 0, 0.015));
-    mesh(cancha, new THREE.CircleGeometry(0.19, 32), std({ color: 0x2a1c10, roughness: 1 }), V(0, 0, 0.003), false);
+    mesh(cancha, new THREE.TorusGeometry(0.22, 0.035, 24, 112), acero, V(0, 0, 0.015));
+    mesh(cancha, new THREE.CircleGeometry(0.19, 64), std({ color: 0x2a1c10, roughness: 1 }), V(0, 0, 0.003), false);
     // huellas que dejan los tejos en la greda
     const huellaM = std({ transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, map: tex(128, 128, (g, w, h) => {
       const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(22,13,7,.85)'); gr.addColorStop(.42, 'rgba(34,21,11,.7)'); gr.addColorStop(.6, 'rgba(60,38,21,.3)'); gr.addColorStop(.74, 'rgba(176,130,90,.4)'); gr.addColorStop(1, 'rgba(120,85,55,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
@@ -306,12 +306,54 @@
     const aroMano = aro(0.15, 0.19, 0xffe14d, 0.07), aroCae = aro(0.1, 0.135, 0xffffff, 0.045), aroBoc = aro(0.2, 0.27, 0x9fe1ff, 0.04), aroOnda = aro(0.13, 0.17, 0xfff0c8, 0.05);
 
     /* ---------------- jugador (de espaldas, camiseta de Colombia) ---------------- */
+    /* Estampados propios de la tienda (sin escudos ni uniformes reales): se pintan sobre el color base */
+    function estampado(g, w, h, p, c) {
+      g.save();
+      if (p === 'franjas') { for (let x = 0; x < w; x += 140) { g.fillStyle = c[1]; g.fillRect(x + 50, 0, 40, h); g.fillStyle = c[2]; g.fillRect(x + 96, 0, 6, h); } }
+      else if (p === 'olas') {
+        g.strokeStyle = c[1]; g.lineWidth = 9; g.globalAlpha = .85;
+        for (let y = 60; y < h; y += 95) { g.beginPath(); for (let x = 0; x <= w; x += 8) g.lineTo(x, y + Math.sin(x / 42) * 16); g.stroke(); }
+        g.strokeStyle = c[2]; g.lineWidth = 4; g.globalAlpha = .5;
+        for (let y = 100; y < h; y += 95) { g.beginPath(); for (let x = 0; x <= w; x += 8) g.lineTo(x, y + Math.sin(x / 42 + 2) * 12); g.stroke(); }
+      } else if (p === 'hojas') {
+        for (let k = 0; k < 140; k++) { g.save(); g.translate(rnd() * w, rnd() * h); g.rotate(rnd() * 6.3); g.fillStyle = k % 2 ? c[1] : c[2]; g.globalAlpha = .75;
+          g.beginPath(); g.ellipse(0, 0, 46 + rnd() * 30, 14 + rnd() * 8, 0, 0, 6.3); g.fill(); g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = 2; g.beginPath(); g.moveTo(-50, 0); g.lineTo(50, 0); g.stroke(); g.restore(); }
+      } else if (p === 'flores') {
+        const cols = [c[1], c[2], '#7a3ad0', '#ff6fae', '#2a9ad0'];
+        for (let k = 0; k < 70; k++) { const x = rnd() * w, y = rnd() * h, r = 16 + rnd() * 14; g.fillStyle = cols[k % cols.length];
+          for (let a = 0; a < 5; a++) { g.beginPath(); g.arc(x + Math.cos(a * 1.257) * r, y + Math.sin(a * 1.257) * r, r * .7, 0, 6.3); g.fill(); }
+          g.fillStyle = '#ffd34d'; g.beginPath(); g.arc(x, y, r * .55, 0, 6.3); g.fill(); }
+      } else if (p === 'ruana') { for (let y = 0; y < h; y += 120) { g.fillStyle = c[1]; g.fillRect(0, y + 70, w, 26); g.fillStyle = c[2]; g.fillRect(0, y + 100, w, 7); g.fillRect(0, y + 58, w, 4); }
+        for (let k = 0; k < 9000; k++) { g.fillStyle = k % 2 ? 'rgba(255,255,255,.05)' : 'rgba(0,0,0,.06)'; g.fillRect(rnd() * w, rnd() * h, 3, 1); } }
+      else if (p === 'rayos') { g.lineWidth = 7; g.shadowBlur = 18; for (let k = -h; k < w; k += 120) { [c[1], c[2]].forEach((col, i) => { g.strokeStyle = col; g.shadowColor = col; g.beginPath(); g.moveTo(k + i * 50, 0); g.lineTo(k + i * 50 + h, h); g.stroke(); }); } }
+      else if (p === 'pollera') {        // cintas onduladas de pollera de cumbia
+        const cols = [c[1], c[2], c[3], '#2f9a4a'];
+        for (let y = 30, k = 0; y < h; y += 70, k++) { g.strokeStyle = cols[k % cols.length]; g.lineWidth = 12; g.beginPath(); for (let x = 0; x <= w; x += 8) g.lineTo(x, y + Math.sin(x / 34 + k) * 10); g.stroke(); }
+      } else if (p === 'tigre') {
+        g.fillStyle = c[1];
+        for (let k = 0; k < 34; k++) { const x = rnd() * w, y = rnd() * h, l = 90 + rnd() * 160, a = -0.3 + (rnd() - .5) * .5; g.save(); g.translate(x, y); g.rotate(a); g.beginPath(); g.moveTo(-l / 2, 0); g.quadraticCurveTo(0, -18, l / 2, 0); g.quadraticCurveTo(0, 6, -l / 2, 0); g.fill(); g.restore(); }
+      } else if (p === 'galaxia') {
+        for (let k = 0; k < 14; k++) { const x = rnd() * w, y = rnd() * h, r = 80 + rnd() * 160, q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, (k % 2 ? c[1] : c[2]) + '99'); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(x - r, y - r, 2 * r, 2 * r); }
+        for (let k = 0; k < 700; k++) { g.fillStyle = 'rgba(255,255,255,' + (0.4 + rnd() * .6).toFixed(2) + ')'; const s = rnd() < .08 ? 3 : 1.5; g.fillRect(rnd() * w, rnd() * h, s, s); }
+      } else if (p === 'arcoiris') {
+        const cols = ['#ff4a5a', '#ffb347', '#ffe14d', '#4ade80', '#38bdf8', '#a78bfa'];
+        g.save(); g.rotate(-0.5); for (let x = -h, k = 0; x < w + h; x += 60, k++) { g.fillStyle = cols[k % 6]; g.fillRect(x, -h, 60, h * 3); } g.restore();
+      } else if (p === 'ancestral') {
+        for (let y = 40; y < h; y += 150) {
+          g.strokeStyle = c[1]; g.lineWidth = 7; g.beginPath(); for (let x = 0; x <= w; x += 40) g.lineTo(x, y + ((x / 40) % 2 ? 26 : 0)); g.stroke();
+          for (let x = 20; x < w; x += 110) { g.strokeStyle = c[1]; g.lineWidth = 5; g.beginPath(); for (let a = 0; a < 15; a += .2) g.lineTo(x + Math.cos(a) * a * 2.4, y + 80 + Math.sin(a) * a * 2.4); g.stroke();
+            g.fillStyle = c[2]; g.fillRect(x + 48, y + 66, 22, 22); g.strokeRect(x + 44, y + 62, 30, 30); }
+        }
+      }
+      g.restore();
+    }
     function camisaT(u) {
       return tex(1024, 1024, (g, w, h) => {
         g.fillStyle = u[0]; g.fillRect(0, 0, w, h);
+        if (u[6]) estampado(g, w, h, u[6], u);
         for (let k = 0; k < 26; k++) { const x = rnd() * w, a = .03 + rnd() * .05, gr = g.createLinearGradient(x - 40, 0, x + 40, 0); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(.5, 'rgba(0,0,0,' + a.toFixed(3) + ')'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - 40, h * (.3 + rnd() * .3), 80, h * .7); }
         for (let k = 0; k < 6000; k++) { g.fillStyle = k % 2 ? 'rgba(255,255,255,.04)' : 'rgba(0,0,0,.035)'; g.fillRect(rnd() * w, rnd() * h, 2, 2); }
-        [.25, .75].forEach(x => { g.fillStyle = u[1]; g.fillRect(w * x - 13, h * .27, 18, h); g.fillStyle = u[2]; g.fillRect(w * x + 5, h * .27, 8, h); });
+        if (!u[6]) [.25, .75].forEach(x => { g.fillStyle = u[1]; g.fillRect(w * x - 13, h * .27, 18, h); g.fillStyle = u[2]; g.fillRect(w * x + 5, h * .27, 8, h); });
         g.fillStyle = u[1]; g.fillRect(0, 0, w, h * .036); g.fillStyle = u[2]; g.fillRect(0, h * .036, w, h * .012);
         g.fillStyle = u[1]; g.fillRect(0, h * .976, w, h * .024);
         g.save(); g.translate(w / 2, 0); g.scale(.65, 1); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
@@ -324,7 +366,8 @@
         g.restore();
       });
     }
-    const UNI = [(opt.modo === 'ia' || opt.demo) ? ['#f5cc10', '#0c3b93', '#cf142b', '#0c3b93', dorsal[0], propio[0]] : ['#1a49b0', '#f5cc10', '#cf142b', '#ffffff', dorsal[0], propio[0]], ['#cf142b', '#f5cc10', '#0c3b93', '#fff3c4', dorsal[1], opt.modo === 'ia' ? '' : propio[1]]]
+    const camisa = OJ.prog && OJ.prog.estilo('tejo.camisa'), conCam = camisa && camisa.c && (opt.modo === 'ia' || opt.demo);      // camiseta de la tienda
+    const UNI = [conCam ? [camisa.c[0], camisa.c[1], camisa.c[2], camisa.c[3], dorsal[0], propio[0], camisa.patron] : (opt.modo === 'ia' || opt.demo) ? ['#f5cc10', '#0c3b93', '#cf142b', '#0c3b93', dorsal[0], propio[0]] : ['#1a49b0', '#f5cc10', '#cf142b', '#ffffff', dorsal[0], propio[0]], ['#cf142b', '#f5cc10', '#0c3b93', '#fff3c4', dorsal[1], opt.modo === 'ia' ? '' : propio[1]]]
       .map(u => { const o = { t: camisaT(u), b: brazoSupL([u[0], u[1], u[2]]) }; extra.push(o.t, o.b); return o; });
     const JX = -0.42, JZ = 7.42, SUELTA = 0.2;
     const camisaM = std({ map: UNI[0].t, roughness: .84 });
@@ -425,7 +468,7 @@
     }
     /* Cámara lenta con acercamiento al punto de la jugada */
     function enfocar(p, seg) { focoP.copy(p); foco = seg; lentoT = 0.5; }
-    const tejoG = new THREE.CylinderGeometry(0.108, 0.125, 0.06, 36), tejoM = std({ color: 0xc3c8ce, metalness: .9, roughness: .3 }), capG = new THREE.CircleGeometry(0.066, 24);
+    const tejoG = new THREE.CylinderGeometry(0.108, 0.125, 0.06, 72, 2), tejoM = std({ color: (OJ.prog && OJ.prog.estilo('tejo.tejo').color) || 0xc3c8ce, metalness: .9, roughness: .3 }), capG = new THREE.CircleGeometry(0.066, 48);
     function nuevoTejo(eq) {
       const g = new THREE.Group(); mesh(g, tejoG, tejoM);
       const capM = new THREE.MeshStandardMaterial({ color: EQ[eq].hex, roughness: .4, metalness: .3 });
@@ -546,6 +589,7 @@
       else if (tipo === 'embocinada') { bocV = 1; shake = 0.04; enfocar(wp, 1.2); sumar(eq, 6); if (!opt.demo) { OJ.snd.metal(); OJ.snd.punto(); OJ.vib(80); OJ.gran('¡Embocinada!', '+6 puntos', '#9fe1ff'); } }
       else if (tipo === 'monona') { explotar(mechas[mi], true); bocV = 1; sumar(eq, 9); if (!opt.demo) { OJ.snd.metal(); OJ.gran('¡Moñona!', '+9 puntos', '#ff9a6a', 2100); } }
       else if (!opt.demo && d < 0.3) OJ.snd.metal();
+      if (!opt.demo && (opt.modo !== 'ia' || eq === 0) && tipo !== 'mano' && OJ.prog) OJ.prog.evento('tejo.' + tipo);      // misiones y logros
       pintar();
       espera(tipo === 'mano' ? 0.9 : 1.9, () => despues(eq));
     }
@@ -679,4 +723,6 @@
     return game;
   };
   OJ.Tejo.tray = tray; OJ.Tejo.apuntarA = apuntarA;
+  /* Piezas del cuerpo humano para otros juegos (el garitero y el público del bolo criollo) */
+  OJ.Tejo.piezas = { unir, loft, esf, M, lin, torsoL, pelvisL, musloL, piernaL, anteL, zapatoL, brazoSupL, manoL, cabezaL, PIEL, PELO, JEAN, GORRA };
 })();

@@ -19,7 +19,8 @@ LISTOS = os.path.join(HERE, 'listos')
 FF = imageio_ffmpeg.get_ffmpeg_exe()
 APPS = ['sismos', 'radio', 'tv', 'espacio', 'clima', 'podcasts', 'biblia', 'juegos', 'juegos2m']
 # videos que no siguen el nombre orbe-<app>-90s.mp4: carpeta de la app y nombre base
-ESPECIALES = {'juegos2m': ('juegos', 'orbe-juegos-2m')}
+ESPECIALES = {'juegos2m': ('juegos', 'orbe-juegos-2m'), 'juegos140': ('juegos', 'juegos-colombia-tiktok-2m20s'),
+              'juegos90': ('juegos', 'juegos-colombia-epico-90s')}
 
 os.makedirs(os.path.join(LISTOS, '4k'), exist_ok=True)
 for key in sys.argv[1:] or APPS:

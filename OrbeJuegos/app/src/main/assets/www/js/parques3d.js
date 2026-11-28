@@ -233,7 +233,13 @@
     const metaLuz = mesh(scene, plano(4.4, 4.4), new THREE.MeshBasicMaterial({ map: OJ.dotTex, color: lin(0xffe28a), transparent: true, opacity: 0, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending }), V(0, 0.3, 0), false);
     /* aro en relieve de cada casa (plástico del color) */
     /* Fichas de plástico laqueado: capa transparente brillante encima del color (como fichas nuevas) */
-    const laca = (c, hl) => new THREE.MeshPhysicalMaterial({ color: c, emissive: hl ? c : 0x000000, emissiveIntensity: hl ? .2 : 0, roughness: .28, metalness: 0, clearcoat: 1, clearcoatRoughness: .08, envMapIntensity: 1.1 });
+    const estiloF = (OJ.prog && OJ.prog.estilo('parques.fichas').id) || 'laca';      // fichas de la tienda
+    const laca = (c, hl) => new THREE.MeshPhysicalMaterial(Object.assign({ color: c, emissive: hl ? c : 0x000000, emissiveIntensity: hl ? .2 : 0, roughness: .28, metalness: 0, clearcoat: 1, clearcoatRoughness: .08, envMapIntensity: 1.1 },
+      estiloF === 'metal' ? { metalness: .85, roughness: .2, clearcoat: .6, envMapIntensity: 1.6 } :
+      estiloF === 'neon' ? { emissive: c, emissiveIntensity: hl ? .95 : .55, roughness: .3 } :
+      estiloF === 'cristal' ? { transparent: true, opacity: .62, roughness: .04, envMapIntensity: 2 } :
+      estiloF === 'perla' ? { metalness: .25, roughness: .15, emissive: 0xffffff, emissiveIntensity: hl ? .18 : .07, envMapIntensity: 1.8 } :
+      estiloF === 'mate' ? { roughness: .85, clearcoat: 0, envMapIntensity: .5 } : {}));
     const fichaM = LIN.map(c => laca(c, false));
     const fichaHL = LIN.map(c => laca(c, true));
     const aroCasaG = new THREE.TorusGeometry(3.36, 0.075, 8, 72).rotateX(Math.PI / 2);

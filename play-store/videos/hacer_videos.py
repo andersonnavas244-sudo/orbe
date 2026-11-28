@@ -828,7 +828,7 @@ class Video:
 
 
 if __name__ == '__main__':
-    keys = sys.argv[1:] or [k for k in APPS if k != 'juegos2m']
+    keys = sys.argv[1:] or [k for k in APPS if k not in ('juegos2m', 'juegos140', 'juegos90')]
     for key in keys:
         TOTAL = float(APPS[key].get('total', 90.0))     # duración del video (por defecto 1 min 30 s)
         gg._tex_cache.clear()

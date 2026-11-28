@@ -11,7 +11,7 @@
  */
 (function () {
   'use strict';
-  const RELOJ = 20;
+  const RELOJ = 30;      // sin pistas hay que pensar: 30 segundos por turno
   const pips = f => f[0] + f[1], suma = l => l.reduce((s, f) => s + pips(f), 0);
   const cabe = (f, x) => f[0] === x || f[1] === x, otro = (f, x) => (f[0] === x ? f[1] : f[0]);
   const MODOS = { '1v1': '1 contra 1', todos: 'Todos contra todos', parejas: 'Parejas' };
@@ -55,15 +55,15 @@
     R.ab.appendChild(charla);
     function hablar(j, tipo, prob) { if (!esIA(j) || opt.demo || j === 0) return; const d = OJ.dicho(tipo, prob); if (d) OJ.globo(avEl(j), d); }
     let tuto = null;
-    if (!opt.demo && !OJ.store.get('domino.ayuda2', 0)) {
+    if (!opt.demo && !OJ.store.get('domino.ayuda3', 0)) {
       tuto = OJ.el('div', 'velo centro', `<div class="sheet"><h2>Cómo se juega</h2><div class="reglas">
-        · Toca una de tus fichas <b>levantadas</b> para ponerla. Si cabe en las dos puntas, toca el <b>aro amarillo</b> de la punta que quieras.<br>
+        · Mira las dos puntas de la mesa, <b>piensa tu jugada</b> y toca la ficha que quieras poner (nadie te dice cuál cabe). Si cabe en las dos puntas, toca el <b>aro amarillo</b> de la punta que quieras.<br>
         · Si no tienes jugada ${n === 2 ? '<b>roba</b> del pozo; si se acaba, <b>pasa</b>' : '<b>pasa</b>'}. Tienes ${RELOJ} segundos por turno.<br>
         · Gana la mano quien ponga todas sus fichas (<b>¡dominó!</b>) o, si se tranca, quien sume menos.${parejas ? ' Juegas en <b>pareja con Pacho</b>, el de enfrente.' : ''}<br>
         · El ganador se lleva los puntos de las fichas de los rivales. Gana quien llegue a ${opt.meta}.</div>
         <button class="btn" data-x="ok">¡A jugar!</button></div>`);
       hud.appendChild(tuto);
-      tuto.querySelector('[data-x="ok"]').onclick = () => { OJ.store.set('domino.ayuda2', 1); tuto.remove(); tuto = null; OJ.snd.toque(); };
+      tuto.querySelector('[data-x="ok"]').onclick = () => { OJ.store.set('domino.ayuda3', 1); tuto.remove(); tuto = null; OJ.snd.toque(); };
     }
     const humano = () => !st.fin && st.turno === 0 && !esIA(0) && (st.fase === 'elegir' || st.fase === 'lado' || st.fase === 'robar' || st.fase === 'pasar');
     function pintar() {
@@ -79,7 +79,7 @@
       R.tu.classList.toggle('oculto', !yo);
       if (yo) {
         R.tuT.textContent = st.fase === 'robar' ? 'No tienes jugada' : st.fase === 'pasar' ? 'No tienes jugada' : '¡Tu turno!';
-        R.tuS.textContent = st.fase === 'elegir' ? (v.extremos() ? 'Toca una ficha levantada' : st.obligada ? 'Sales con el doble ' + st.obligada[0] : 'Sales tú: pon la que quieras')
+        R.tuS.textContent = st.fase === 'elegir' ? (v.extremos() ? 'Piensa tu jugada y toca una ficha' : st.obligada ? 'Sales con el doble ' + st.obligada[0] : 'Sales tú: pon la que quieras')
           : st.fase === 'lado' ? 'Toca el aro amarillo de la punta' : st.fase === 'robar' ? 'Roba del pozo' : 'Pasa el turno';
         robarB.classList.toggle('oculto', st.fase !== 'robar'); pasarB.classList.toggle('oculto', st.fase !== 'pasar');
       }
@@ -153,7 +153,7 @@
         return;
       }
       if (esIA(j)) { pintar(); espera(0.75 + Math.random() * 0.35, () => { const o = elegirIA(j, jugables(j), opt.dif); poner(j, o.i, o.l); }); return; }
-      st.fase = 'elegir'; verManos(jug); pintar();
+      st.fase = 'elegir'; verManos([]); pintar();          // sin pistas: ninguna ficha se levanta ni se agrisa
     }
     function robarUna(j, cb) {
       if (!pozo.length) return cb();
@@ -210,6 +210,7 @@
       const k = lado(w), gana = manos.reduce((acc, m, j) => acc + (lado(j) === k ? 0 : suma(m)), 0);
       st.pts[k] += gana; pintar();
       const quien = parejas ? (k === lado(0) && !opt.demo ? 'Ustedes suman ' : 'Ellos suman ') : nombre(w) + ' suma ';
+      if (como === 'domino' && !opt.demo && k === lado(0) && OJ.prog) OJ.prog.evento('domino.domino');      // misiones y logros
       if (como === 'domino') { aviso('¡Dominó!', (parejas ? nombre(w) + ' cerró · ' : '') + quien + gana + ' puntos', '#3ee0b0', 2000); OJ.snd.punto(); }
       else { aviso('¡Tranca!', (parejas ? '' : nombre(w) + ' sumó menos · ') + quien + gana + ' puntos', '#ffe14d', 2200); OJ.snd.metal(); }
       hablar(w, 'gana', 0.6);
@@ -237,10 +238,10 @@
 
     /* ---------------- toques ---------------- */
     function tocarFicha(i) {
-      if (st.jug.indexOf(i) < 0) { if (i >= 0) OJ.toast('Esa ficha no cabe en ninguna punta'); return; }
+      if (st.jug.indexOf(i) < 0) { if (i >= 0) { OJ.toast('Esa ficha no cabe en ninguna punta'); OJ.snd.falla(); OJ.vib(25); } return; }
       const l = lados(manos[0][i]); OJ.snd.toque();
       if (l.length === 1) return poner(0, i, l[0]);
-      st.sel = i; st.fase = 'lado'; v.marcarExtremos(true, manos[0][i]); pintar();
+      st.sel = i; st.fase = 'lado'; vis('elegida', i); v.marcarExtremos(true, manos[0][i]); pintar();
     }
     game.input = {
       down(x, y) {
@@ -248,8 +249,8 @@
         if (st.fase === 'lado') {
           const l = v.ladoEn(x, y); if (l) return poner(0, st.sel, l);
           const i = v.fichaManoEn(x, y);
-          if (i >= 0 && i !== st.sel) { st.fase = 'elegir'; v.marcarExtremos(false); return tocarFicha(i); }
-          if (i === st.sel) { st.fase = 'elegir'; st.sel = -1; v.marcarExtremos(false); pintar(); }
+          if (i >= 0 && i !== st.sel) { st.fase = 'elegir'; vis('elegida', -1); v.marcarExtremos(false); return tocarFicha(i); }
+          if (i === st.sel) { st.fase = 'elegir'; st.sel = -1; vis('elegida', -1); v.marcarExtremos(false); pintar(); }
           return;
         }
         if (st.fase === 'elegir') { const i = v.fichaManoEn(x, y); if (i >= 0) tocarFicha(i); }

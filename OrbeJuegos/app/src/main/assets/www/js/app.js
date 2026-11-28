@@ -1,5 +1,5 @@
 /*
- * Juegos de Colombia — menú (tejo, billar, parqués y dominó), opciones de partida, pausa, final, ajustes y puente con Android.
+ * Juegos de Colombia — menú (tejo, bolirana, billar, parqués y dominó), opciones de partida, pausa, final, ajustes y puente con Android.
  * Puente nativo (window.AndroidJuegos, opcional): adBreak(), share(texto), openUrl(url), buyPremium(),
  * manageSubscription(), isPremium(), vibrate(ms). Android llama a onNativePremium(bool, precio), orbeToast(msg) y orbeBack().
  */
@@ -18,17 +18,22 @@
     libre: '<b>Carambola libre</b> · tu bola debe tocar las otras dos. Cada carambola vale un punto y sigues tacando.',
     tres: '<b>Tres bandas</b> · tu bola toca las otras dos y, antes de la segunda, pega en <b>3 bandas o más</b>. Cada carambola vale un punto y sigues tacando.'
   };
-  const stats = Object.assign({ tejo: { g: 0, p: 0 }, billar: { g: 0, p: 0 }, parques: { g: 0, p: 0 }, domino: { g: 0, p: 0 } }, store.get('stats', {}));
+  const stats = Object.assign({ tejo: { g: 0, p: 0 }, bolirana: { g: 0, p: 0 }, bolo: { g: 0, p: 0 }, billar: { g: 0, p: 0 }, parques: { g: 0, p: 0 }, domino: { g: 0, p: 0 } }, store.get('stats', {}));
   const prefs = store.get('prefs', { v: 2, tejo: { modo: 'ia', dif: 1, meta: 27 }, billar: { modo: 'bola8', rival: 'ia', dif: 1, meta: 10 } });
   if (!prefs.parques) prefs.parques = { modo: 'ia', n: 4, dif: 1, reglas: 'colombiano' };
   if (!prefs.parques.reglas) prefs.parques.reglas = 'colombiano';
+  if (!prefs.bolirana) prefs.bolirana = { modo: 'ia', dif: 1, meta: 1000 };
+  if (!prefs.bolo) prefs.bolo = { modo: 'ia', dif: 1, meta: 15 };
+  if (!stats.bolo) stats.bolo = { g: 0, p: 0 };
+  if (!stats.bolirana) stats.bolirana = { g: 0, p: 0 };
   if (!prefs.domino) prefs.domino = { modo: '1v1', dif: 1, meta: 100 };
   if (!prefs.domino.modo) prefs.domino.modo = prefs.domino.n === 4 ? 'todos' : '1v1';
   if (!(prefs.v >= 2)) { prefs.v = 2; prefs.billar.modo = 'bola8'; }      // llegaron bola 8 y bola 9: se estrenan con el pool
   if (!REGLAS_BILLAR[prefs.billar.modo]) prefs.billar.modo = 'bola8';
   const JUEGOS = [['tejo', 'Tejo', 'Revienta las mechas', 'Mecha · Moñona'], ['billar', 'Billar', 'Pool y carambola', 'Bola 8 · Bola 9 · 3 bandas'],
-    ['parques', 'Parqués', 'De 2 a 4 jugadores', 'Pares · Cárcel · Cielo'], ['domino', 'Dominó', 'Doble seis', 'Dominó · Tranca']];
-  const NOMBRE_J = { tejo: 'Tejo 3D', billar: 'Billar 3D', parques: 'Parqués 3D', domino: 'Dominó 3D' };
+    ['parques', 'Parqués', 'De 2 a 4 jugadores', 'Pares · Cárcel · Cielo'], ['domino', 'Dominó', 'Doble seis', 'Dominó · Tranca'],
+    ['bolirana', 'Bolirana', 'Embócala en la rana', 'Rana 100 · Molino · Puentes'], ['bolo', 'Bolo criollo', 'Tumba los tres palos', 'Por el aire · Rodando']];
+  const NOMBRE_J = { tejo: 'Tejo 3D', bolirana: 'Bolirana 3D', bolo: 'Bolo criollo 3D', billar: 'Billar 3D', parques: 'Parqués 3D', domino: 'Dominó 3D' };
   let hoja = null;
   function cerrarHoja() { if (hoja) { hoja.remove(); hoja = null; } OJ.pausado = false; }
   function abrirHoja(html, centro) {
@@ -36,6 +41,7 @@
     hoja = el('div', 'velo' + (centro ? ' centro' : ''), '<div class="sheet">' + html + '</div>');
     OJ.ui.appendChild(hoja); return hoja;
   }
+  app.abrirHoja = abrirHoja; app.cerrarHoja = cerrarHoja;
   function limpiar() { cerrarHoja(); OJ.ui.querySelectorAll('.home').forEach(e => e.remove()); OJ.granFuera(); }
 
   /* ---------------- inicio ---------------- */
@@ -43,17 +49,28 @@
     limpiar(); app.pantalla = 'inicio';
     if (!OJ.juego || !OJ.juego.demo) { const g = OJ.Tejo({ demo: true, meta: 1e9, nombre: prefs.tejo.nombre, num: prefs.tejo.num }); g.demo = true; OJ.setGame(g); }
     const h = el('div', 'home', `
+      <div class="home-top">
+        <button class="ht-mon" data-a="tienda" aria-label="Monedas">💰 <b data-monedas>${OJ.prog.miles(OJ.prog.monedas)}</b></button>
+        <button class="ht-nv" data-a="misiones" aria-label="Nivel">⭐ <b data-nivel>${OJ.prog.nivel().n}</b><i class="ht-xp"><i data-xp></i></i></button>
+        <button class="ht-ic" data-a="misiones" aria-label="Misiones">🎯<b class="punto" data-punto-mis></b></button>
+        <button class="ht-ic" data-a="ruleta" aria-label="Ruleta de la suerte">🎡<b class="punto" data-punto-rul></b></button>
+        <button class="ht-ic" data-a="tienda" aria-label="Tienda de estilos">🛍️</button>
+      </div>
       <div class="franja"><i></i><i></i><i></i></div>
       <div class="logo">Juegos de <b>Colombia</b></div>
-      <div class="lema">Tejo, billar, parqués y dominó en 3D</div>
+      <div class="lema">6 juegos colombianos en 3D</div>
       <div class="cards">${JUEGOS.map(x => `
-        <button class="card ${x[0]}" data-j="${x[0]}"><div class="card-img" style="background-image:url(img/${x[0]}.jpg)"></div>
+        <button class="card ${x[0]}" data-j="${x[0]}">${x[0] === 'bolirana' || x[0] === 'bolo' ? '<span class="card-nuevo">NUEVO</span>' : ''}<div class="card-img" style="background-image:url(img/${x[0]}.jpg)"></div>
           <div class="card-b"><div class="card-t">${x[1]}</div><div class="card-s">${x[2]}</div><div class="card-e">${stats[x[0]].g ? '🏆 Ganadas: ' + stats[x[0]].g : x[3]}</div></div></button>`).join('')}
       </div>
       <div class="home-bot"><button data-a="ajustes">⚙ Ajustes</button>${app.premium ? '' : '<button class="oro" data-a="premium">★ Sin anuncios</button>'}</div>`);
     OJ.ui.appendChild(h);
     h.querySelectorAll('.card').forEach(c => { c.onclick = () => { OJ.audio(); OJ.snd.toque(); opciones(c.dataset.j); }; });
     h.querySelector('[data-a="ajustes"]').onclick = ajustes;
+    h.querySelectorAll('[data-a="misiones"]').forEach(b => { b.onclick = () => OJ.prog.abrirMisiones(); });
+    h.querySelector('[data-a="ruleta"]').onclick = () => OJ.prog.abrirRuleta();
+    h.querySelectorAll('[data-a="tienda"]').forEach(b => { b.onclick = () => { OJ.snd.toque(); OJ.prog.abrirTienda(); }; });
+    OJ.prog.pintarMonedas();
     const p = h.querySelector('[data-a="premium"]'); if (p) p.onclick = premium;
   }
   app.inicio = inicio;
@@ -73,7 +90,19 @@
       <div class="camiseta" data-r="otro"><input data-c="nombre2" maxlength="12" placeholder="Nombre del rival" autocomplete="off"><input data-c="num2" type="number" min="1" max="99" placeholder="7" inputmode="numeric"></div>
       ${segmento('Dificultad', 'dif', [[0, 'Fácil'], [1, 'Normal'], [2, 'Difícil']], p.dif)}
       ${segmento('Partida a', 'meta', [[9, '9', 'rápida'], [15, '15'], [27, '27', 'tradicional']], p.meta)}
-      <button class="btn" data-x="jugar">Jugar</button>` : j === 'parques' ? `
+      <button class="btn" data-x="jugar">Jugar</button>` : j === 'bolo' ? `
+      <h2>Bolo criollo 3D</h2><p>Tumba los tres palos de madera al fondo de la pista de arena.</p>
+      <div class="reglas"><b>Por el aire</b> · como el tejo: cuentan todos los palos que caigan<br><b>Rodando</b> · como el bowling: solo cuentan de adelante hacia atrás en la ida; el rebote del matachero no vale<br>Cada palo vale <b>1</b> · el que abre la ronda es el <b>postor</b> y el que la cierra, el <b>matador</b> · el ganador se lleva <b>la cabra</b></div>
+      ${segmento('Jugadores', 'modo', [['ia', '1 jugador', 'contra la máquina'], ['2j', '2 jugadores', 'en el mismo celular']], p.modo)}
+      ${segmento('Dificultad', 'dif', [[0, 'Fácil'], [1, 'Normal'], [2, 'Difícil']], p.dif)}
+      ${segmento('Chico a', 'meta', [[9, '9', 'rápido'], [15, '15', 'tradicional'], [21, '21', 'largo']], p.meta)}
+      <button class="btn" data-x="jugar">Jugar</button>` : j === 'bolirana' ? `
+      <h2>Bolirana 3D</h2><p>Lanza las bolas a la mesa y embócalas en la boca de la rana.</p>
+      <div class="reglas"><b>Rana 100</b> · la bola entra por la boca de la rana<br><b>Molino 50</b> · el disco que gira en la mitad<br><b>Puentes 30</b> · entra rodando por debajo del arco<br>Huecos de <b>5 a 40</b> · 6 bolas por turno; si entran las 6, <b>+50</b></div>
+      ${segmento('Jugadores', 'modo', [['ia', '1 jugador', 'contra la máquina'], ['2j', '2 jugadores', 'en el mismo celular']], p.modo)}
+      ${segmento('Dificultad', 'dif', [[0, 'Fácil'], [1, 'Normal'], [2, 'Difícil']], p.dif)}
+      ${segmento('Partida a', 'meta', [[500, '500', 'rápida'], [1000, '1.000', 'tradicional'], [1500, '1.500', 'larga']], p.meta)}
+      <button class="btn verde" data-x="jugar">Jugar</button>` : j === 'parques' ? `
       <h2>Parqués 3D</h2>
       <div class="reglas">Cada dado mueve por separado · cae sobre un rival fuera de seguro y <b>te lo comes</b> (+20) · al cielo +10 · dos fichas iguales hacen <b>barrera</b> · lleva tus 4 fichas al <b>cielo</b>.</div>
       ${segmento('Modo', 'modo', [['ia', 'Contra la máquina', 'tú eres amarillo'], ['local', 'Con amigos', 'en el mismo celular']], p.modo)}
@@ -126,7 +155,7 @@
   app.opciones = opciones;
   app.jugar = function (j, opt) {
     limpiar(); app.pantalla = j; OJ.audio();
-    OJ.setGame(j === 'tejo' ? OJ.Tejo(opt) : j === 'parques' ? OJ.Parques(opt) : j === 'domino' ? OJ.Domino(opt) : OJ.Billar(opt));
+    OJ.setGame(j === 'tejo' ? OJ.Tejo(opt) : j === 'bolirana' ? OJ.Bolirana(opt) : j === 'bolo' ? OJ.Bolo(opt) : j === 'parques' ? OJ.Parques(opt) : j === 'domino' ? OJ.Domino(opt) : OJ.Billar(opt));
   };
 
   /* ---------------- pausa ---------------- */
@@ -151,6 +180,7 @@
   /* ---------------- final de partida ---------------- */
   app.final = function (r) {
     if (r.gano != null) { const s = stats[r.juego]; r.gano ? s.g++ : s.p++; store.set('stats', stats); }
+    const premio = OJ.prog.partida(r.juego, r.gano);
     const JN = { bola8: 'Bola 8', bola9: 'Bola 9', libre: 'Carambola libre', tres: 'Tres bandas' }, juegoN = r.juego === 'billar' ? JN[r.opt.modo] || '' : '';
     let marc, resumen;
     if (r.filas) {        // parqués y dominó: de 2 a 4 jugadores en lista
@@ -163,17 +193,17 @@
       resumen = num ? m[0][0] + ' ' + m[0][1] + ' – ' + m[1][1] + ' ' + m[1][0] : (quien === 'Tú' ? '¡Gané una partida de ' + juegoN + '!' : 'Ganó ' + quien + ' una partida de ' + juegoN);
       marc = `<div class="final-m${num ? '' : ' pool'}">${lado(m[0])}<div class="sep">${num ? '–' : 'vs'}</div>${lado(m[1])}</div>`;
     }
-    const ICONO = { tejo: '🎯', billar: '🎱', parques: '🎲', domino: '👏' };
+    const ICONO = { tejo: '🎯', bolirana: '🐸', bolo: '🎳', billar: '🎱', parques: '🎲', domino: '👏' };
     setTimeout(() => {
       const v = abrirHoja(`<div class="centro-t"><div class="final-copa">${r.gano === false ? ICONO[r.juego] : '🏆'}</div><h2>${r.titulo}</h2>${juegoN ? '<div class="final-j">' + juegoN + '</div>' : ''}
-        ${marc}</div>
+        ${marc}<div class="final-mon">+${premio.monedas} 💰 · +${premio.xp} XP <small>nivel ${OJ.prog.nivel().n}</small></div></div>
         <button class="btn ${r.juego === 'billar' ? 'verde' : ''}" data-x="otra">Revancha</button>
         <button class="btn gris" data-x="compartir">Compartir resultado</button>
         <button class="btn gris" data-x="salir">Menú</button>`, true);
       v.querySelector('[data-x="otra"]').onclick = () => { cerrarHoja(); anuncio(); app.jugar(r.juego, r.opt); };
       v.querySelector('[data-x="salir"]').onclick = () => { cerrarHoja(); anuncio(); inicio(); };
       v.querySelector('[data-x="compartir"]').onclick = () => {
-        const t = ICONO[r.juego] + ' ' + NOMBRE_J[r.juego] + ' · ' + resumen + '\nJuega tejo, billar, parqués y dominó en tu celular: Juegos de Colombia';
+        const t = ICONO[r.juego] + ' ' + NOMBRE_J[r.juego] + ' · ' + resumen + '\nJuega tejo, bolirana, bolo criollo, billar, parqués y dominó en tu celular: Juegos de Colombia';
         try { if (N && N.share) N.share(t); else if (navigator.share) navigator.share({ text: t }); else OJ.toast(resumen); } catch (e) { /* */ }
       };
     }, 1300);
@@ -226,6 +256,7 @@
       if (OJ.Q.has('demo')) o.demo = true;
       app.jugar(q, o);
     } else inicio();
+    OJ.prog.diario();
     const s = document.getElementById('splash'); s.classList.add('fuera'); setTimeout(() => s.remove(), 600);
     window.__listo = true;
   }

@@ -206,6 +206,10 @@ public class MainActivity extends Activity {
             });
         }
 
+        /** Anuncio con premio: Android responde con onNativeReward(true|false). */
+        @JavascriptInterface
+        public void showRewarded() { runOnUiThread(() -> ads.showRewarded(ok -> js("window.onNativeReward && onNativeReward(" + ok + ")"))); }
+
         @JavascriptInterface public void openUrl(String url) { runOnUiThread(() -> openExternal(Uri.parse(url))); }
 
         @JavascriptInterface public void buyPremium() { runOnUiThread(() -> billing.buy()); }

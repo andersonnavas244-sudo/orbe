@@ -11,6 +11,8 @@ import com.google.android.gms.ads.LoadAdError;
 import com.google.android.gms.ads.MobileAds;
 import com.google.android.gms.ads.interstitial.InterstitialAd;
 import com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback;
+import com.google.android.gms.ads.rewarded.RewardedAd;
+import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback;
 import com.google.android.ump.ConsentInformation;
 import com.google.android.ump.ConsentRequestParameters;
 import com.google.android.ump.UserMessagingPlatform;
@@ -18,6 +20,7 @@ import com.google.android.ump.UserMessagingPlatform;
 import org.json.JSONArray;
 
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Consumer;
 
 /**
  * Anuncios a pantalla completa entre partidas, con límite
@@ -31,6 +34,8 @@ public class AdsManager {
     private final AtomicBoolean started = new AtomicBoolean(false);
     private InterstitialAd interstitial;
     private boolean loadingInterstitial;
+    private RewardedAd rewarded;
+    private boolean loadingRewarded;
     private boolean disabled;
 
     public AdsManager(Activity activity) {
@@ -53,7 +58,7 @@ public class AdsManager {
     private void initAds() {
         if (!started.compareAndSet(false, true)) return;
         new Thread(() -> MobileAds.initialize(activity, status ->
-                activity.runOnUiThread(this::loadInterstitial))).start();
+                activity.runOnUiThread(() -> { loadInterstitial(); loadRewarded(); }))).start();
     }
 
     private void loadInterstitial() {
@@ -64,6 +69,34 @@ public class AdsManager {
                     @Override public void onAdLoaded(InterstitialAd ad) { interstitial = disabled ? null : ad; loadingInterstitial = false; }
                     @Override public void onAdFailedToLoad(LoadAdError e) { interstitial = null; loadingInterstitial = false; }
                 });
+    }
+
+    private void loadRewarded() {
+        if (disabled || loadingRewarded || rewarded != null) return;
+        loadingRewarded = true;
+        RewardedAd.load(app, AdsConfig.REWARDED_ID, new AdRequest.Builder().build(),
+                new RewardedAdLoadCallback() {
+                    @Override public void onAdLoaded(RewardedAd ad) { rewarded = disabled ? null : ad; loadingRewarded = false; }
+                    @Override public void onAdFailedToLoad(LoadAdError e) { rewarded = null; loadingRewarded = false; }
+                });
+    }
+
+    /**
+     * Anuncio con premio que pide el jugador. {@code done} recibe true si se ganó el premio.
+     * Con Premium no hay anuncios: el premio se entrega de una. Si el anuncio aún no carga, devuelve false.
+     */
+    public void showRewarded(Consumer<Boolean> done) {
+        if (disabled || Prefs.isPremium(app)) { done.accept(true); return; }
+        RewardedAd ad = rewarded;
+        if (ad == null) { done.accept(false); if (started.get()) loadRewarded(); return; }
+        rewarded = null;
+        AtomicBoolean earned = new AtomicBoolean(false), finished = new AtomicBoolean(false);
+        Runnable finish = () -> { if (finished.compareAndSet(false, true)) done.accept(earned.get()); loadRewarded(); };
+        ad.setFullScreenContentCallback(new FullScreenContentCallback() {
+            @Override public void onAdDismissedFullScreenContent() { finish.run(); }
+            @Override public void onAdFailedToShowFullScreenContent(AdError e) { finish.run(); }
+        });
+        ad.show(activity, reward -> earned.set(true));
     }
 
     // ---------- límite: N anuncios por ventana de tiempo (se guarda aunque se cierre la app) ----------
@@ -123,5 +156,6 @@ public class AdsManager {
     public void disable() {
         disabled = true;
         interstitial = null;
+        rewarded = null;
     }
 }

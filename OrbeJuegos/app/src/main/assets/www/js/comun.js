@@ -26,8 +26,13 @@
   /* ---------- ayudas de three.js ---------- */
   OJ.V = (x, y, z) => new THREE.Vector3(x, y, z);
   OJ.std = o => new THREE.MeshStandardMaterial(o);
+  /* Calidad alta: en celulares con memoria suficiente cada textura se pinta al doble de resolución (mismo dibujo, más nítido).
+     Las texturas que trabajan píxel por píxel (ImageData) se dejan iguales. */
   OJ.tex = function (w, h, draw, rx, ry) {
-    const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
+    let k = OJ.TEXMAX ? Math.min(2, OJ.TEXMAX / Math.max(w, h)) : 1;
+    if (k <= 1 || /ImageData/.test(draw.toString())) k = 1;
+    const c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
+    const g = c.getContext('2d'); if (k !== 1) g.scale(k, k); draw(g, w, h);
     const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.anisotropy = OJ.aniso || 4;
     if (rx) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); }
     return t;
@@ -116,7 +121,7 @@
     this.n = n; this.pos = new Float32Array(n * 3); this.vel = new Float32Array(n * 3); this.vida = 0; this.dur = 1;
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3));
     this.mat = new THREE.PointsMaterial({ color, size, map: OJ.dotTex, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
-    this.pts = new THREE.Points(g, this.mat); this.pts.frustumCulled = false; scene.add(this.pts);
+    this.pts = new THREE.Points(g, this.mat); this.pts.frustumCulled = false; this.pts.visible = false; scene.add(this.pts);      // quietas no se dibujan
   };
   OJ.Chispas.prototype.explotar = function (p, bias, vmin, vmax, dur) {
     for (let i = 0; i < this.n; i++) {
@@ -124,11 +129,12 @@
       this.vel[i * 3] = x * s + bias.x; this.vel[i * 3 + 1] = y * s + bias.y; this.vel[i * 3 + 2] = z * s + bias.z;
       this.pos[i * 3] = p.x; this.pos[i * 3 + 1] = p.y; this.pos[i * 3 + 2] = p.z;
     }
-    this.vida = 1; this.dur = dur || 1.1;
+    this.vida = 1; this.dur = dur || 1.1; this.pts.visible = true;
   };
   OJ.Chispas.prototype.update = function (dt) {
     if (this.vida <= 0) return;
     this.vida -= dt / this.dur;
+    if (this.vida <= 0) { this.pts.visible = false; return; }
     for (let i = 0; i < this.n; i++) {
       this.vel[i * 3 + 1] -= 5.5 * dt;
       this.pos[i * 3] += this.vel[i * 3] * dt; this.pos[i * 3 + 1] += this.vel[i * 3 + 1] * dt; this.pos[i * 3 + 2] += this.vel[i * 3 + 2] * dt;
@@ -140,10 +146,19 @@
   /* ---------- render y bucle ---------- */
   const cv = document.getElementById('c');
   const R = OJ.R = new THREE.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: Q.has('captura') });
-  /* Nitidez alta sin ahogar al celular: hasta 2x y como máximo ~2,1 millones de píxeles por cuadro (una pantalla 1080p) */
-  const tope = Math.sqrt(2.1e6 / Math.max(1, window.innerWidth * window.innerHeight));
-  let pr = Math.max(1, Math.min(window.devicePixelRatio || 1, +Q.get('dpr') || Math.min(OJ.store.get('pr4', 2), tope)));
-  OJ.aniso = Math.min(16, R.capabilities.getMaxAnisotropy());
+  /* Calidad: los celulares con 4 GB de memoria o más (y GPU con texturas de 8K) van en alta: el doble de píxeles,
+     texturas al doble de resolución y sombras más finas. Si el celular se pone lento, medir() baja la calidad sola. */
+  const mem = navigator.deviceMemory || 4;
+  OJ.HD = !Q.has('sd') && mem >= 4 && R.capabilities.maxTextureSize >= 8192;
+  OJ.TEXMAX = OJ.HD ? (mem >= 8 ? 4096 : 2048) : 0;      // texturas de 4K solo en celulares con 8 GB
+  /* Nitidez: se dibuja a la resolución real de la pantalla (hasta 3x), como máximo ~6,5 millones de píxeles por cuadro en
+     alta y ~3,2 millones en los demás. «techo» es lo que este celular ha demostrado que aguanta (se guarda). */
+  const dpr = Math.min(3, window.devicePixelRatio || 1);
+  const maxPr = Math.max(1, Math.min(dpr, OJ.HD ? 2.75 : 2, Math.sqrt((OJ.HD ? 4.6e6 : 2.6e6) / Math.max(1, window.innerWidth * window.innerHeight))));
+  // arranca en 2x (o menos) y solo sube si el celular demuestra que va fluido; lo que aguanta cada celular se guarda
+  let techo = Math.max(1, Math.min(maxPr, OJ.store.get('pr8', Math.min(maxPr, 1.75))));
+  let pr = Q.get('dpr') ? Math.max(1, Math.min(window.devicePixelRatio || 1, +Q.get('dpr'))) : techo;
+  OJ.aniso = Math.min(OJ.HD ? 8 : 4, R.capabilities.getMaxAnisotropy());      // filtrado de texturas: nítido sin pasarse
   R.setPixelRatio(pr);
   R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFShadowMap;
   R.outputEncoding = THREE.sRGBEncoding; R.toneMapping = THREE.ACESFilmicToneMapping;
@@ -165,17 +180,38 @@
   OJ.setGame = function (g) {
     if (cur && cur.dispose) cur.dispose();
     cur = g; OJ.juego = g;
-    if (g) { R.toneMappingExposure = g.exposure || 1; g.scene.traverse(o => { if (o.isLight && o.castShadow && o.shadow.radius < 1.8) o.shadow.radius = 1.8; }); resize(); }
+    if (g) {
+      R.toneMappingExposure = g.exposure || 1;
+      g.scene.traverse(o => {
+        if (!o.isLight || !o.castShadow) return;
+        if (o.shadow.radius < 1.8) o.shadow.radius = 1.8;
+        if (OJ.HD) { const s = Math.min(OJ.TEXMAX, o.shadow.mapSize.x * 2); o.shadow.mapSize.set(s, s); }     // sombras el doble de finas
+      });
+      resize();
+      try { R.compile(g.scene, g.cam); } catch (e) { /* se compilan al dibujar */ }      // prepara los efectos antes de jugar: sin tirones al empezar
+      calentando = 2;
+    }
   };
-  /* Calidad automática: si el celular va lento, baja la resolución (y luego las sombras) para que no se trabe */
-  let lento = 0;
+  /*
+   * Calidad automática para que nunca se ponga lento: si hay cuadros lentos seguidos (menos de ~38 por segundo) baja la
+   * resolución un poquito (y al final las sombras); si después anda fluido 20 s seguidos, la vuelve a subir, hasta que
+   * encuentra el punto justo de ese celular. Los primeros 2 s de cada juego no cuentan (se están preparando texturas).
+   */
+  let lento = 0, bien = 0, calentando = 2, ultimo = '', noSube = false, prom = 0.016;
+  function poner(nuevo) { pr = nuevo; techo = nuevo; OJ.store.set('pr8', nuevo); R.setPixelRatio(pr); resize(); }
   function medir(real) {
-    if (real > 0.5 || Q.has('dpr')) return;
-    if (real > 0.026) lento += real; else lento = Math.max(0, lento - real * 0.5);      // por debajo de ~38 cuadros por segundo
-    if (lento < 1.4) return;
-    lento = 0;
-    if (pr > 1) { pr = Math.max(1, pr - 0.25); R.setPixelRatio(pr); OJ.store.set('pr4', pr); resize(); }
-    else if (R.shadowMap.enabled) { R.shadowMap.enabled = false; if (cur) cur.scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); }
+    if (Q.has('dpr')) return;
+    if (calentando > 0) { calentando -= Math.min(real, 0.1); return; }
+    if (real > 0.5) return;
+    prom += (real - prom) * 0.1;
+    if (real > 0.026) { lento += real; bien = 0; } else { lento = Math.max(0, lento - real * 0.5); bien += real; }
+    if (lento >= 0.9) {                              // reacciona rápido; si va muy lento (menos de ~22 cuadros por segundo) baja el doble
+      lento = 0; bien = 0;
+      if (ultimo === 'sube') noSube = true;          // al subir se volvió lento: ese era el límite
+      ultimo = 'baja';
+      if (pr > 1) poner(Math.max(1, pr - (prom > 0.045 ? 0.5 : 0.25)));
+      else if (R.shadowMap.enabled) { R.shadowMap.enabled = false; if (cur) cur.scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); }
+    } else if (bien > 20 && !noSube && pr < maxPr) { bien = 0; ultimo = 'sube'; poner(Math.min(maxPr, pr + 0.25)); }
   }
   /* Las sombras se recalculan un cuadro sí y otro no: casi no se nota y ahorra mucho en el celular */
   R.shadowMap.autoUpdate = false; let cuadro = 0;
@@ -246,6 +282,9 @@
     tronera() { tono(150, 60, .22, .5, 'sine'); ruido(.12, .25, 700, 1, 'lowpass'); },
     dado() { for (let i = 0; i < 5; i++) ruido(.03, .22, 2500 + Math.random() * 1500, 2, 'bandpass', 0, i * .07 + Math.random() * .02); },
     ficha() { tono(520, 300, .07, .25, 'triangle'); ruido(.03, .2, 1800, 1, 'bandpass'); },
+    gallina(k) { k = k == null ? 1 : k; [0, .09, .18].forEach((d, i) => tono(820 + i * 70, 560, .07, .09 * k, 'square', d)); tono(1150, 520, .38, .1 * k, 'sawtooth', .3); ruido(.45, .12 * k, 1600, 1.2, 'bandpass', 900, .25); },
+    publico(k) { k = k == null ? 1 : k; ruido(1.4, .2 * k, 900, .5, 'bandpass', 1500); ruido(1.1, .12 * k, 2600, .7, 'bandpass', 1900, .12); },
+    uy() { ruido(.7, .22, 520, 1.6, 'bandpass', 300); tono(320, 230, .55, .05, 'sine'); },
     come() { tono(300, 90, .25, .4, 'sawtooth'); ruido(.2, .3, 900, 1, 'lowpass'); }
   };
   OJ.vib = function (ms) {

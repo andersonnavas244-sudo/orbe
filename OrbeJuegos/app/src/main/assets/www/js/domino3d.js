@@ -7,8 +7,9 @@
  * Uso:   const v = OJ.Domino3D({ jugadores: 2 | 4 });  OJ.setGame(v);
  *   Asientos: jugador 0 abajo (el del celular). Las filas rivales van arriba (y 27 %) dejando libre la derecha para el panel de puntos:
  *   con 2 jugadores el 1 va centrado en x 41 % (entre 8 % y 74 %); con 4: rival 1 en x 63 %, rival 2 en x 38,5 % y rival 3 en x 14 %.
- *   v.mano(lista, jugables)        muestra abajo las fichas del jugador 0; jugables = índices que se pueden poner (se levantan y brillan;
- *                                  las demás quedan en gris). Si jugables está vacío no se agrisa ninguna.
+ *   v.mano(lista, jugables)        muestra abajo las fichas del jugador 0; jugables = índices que se levantan y brillan (las demás quedan
+ *                                  en gris). El juego pasa la lista vacía: el jugador piensa solo qué ficha tirar.
+ *   v.elegida(i)                   levanta solo la ficha que el jugador escogió (-1: ninguna), sin agrisar las demás
  *   v.rivales([n1, n2, n3])        cuántas fichas tiene cada rival (se ven de espaldas); con 2 jugadores solo n1
  *   v.poner(ficha, lado, j, cb)    el jugador j pone la ficha en el extremo 'izq' o 'der' de la mesa (la primera va al centro); luego cb()
  *                                  Si j es 0, llama a poner() ANTES de volver a llamar a mano().
@@ -164,14 +165,15 @@
     /* ---------------- fichas ---------------- */
     const G = cajaSuave(1, GROS, 2, RADIO);
     const GP = new THREE.PlaneGeometry(1.6, 256 / 208 * 2).rotateX(-Math.PI / 2);         // plano de halos y sombras: la ficha ocupa el centro
-    const marfil = std({ color: 0xf1e9d5, roughness: 0.4, metalness: 0, envMapIntensity: 0.4 });
+    const domSk = OJ.prog && OJ.prog.estilo('domino.fichas'), tinte = domSk && domSk.id !== 'marfil' ? new THREE.Color(domSk.color).lerp(new THREE.Color(0xffffff), 0.25) : null;      // fichas de la tienda
+    const marfil = std({ color: (domSk && domSk.color) || 0xf1e9d5, roughness: domSk && domSk.metal ? 0.25 : 0.4, metalness: domSk && domSk.metal ? 0.6 : 0, envMapIntensity: domSk && domSk.metal ? 1.2 : 0.4 });
     const marfilG = guarda(std({ color: 0x6a6865, roughness: 0.7, metalness: 0, envMapIntensity: 0.1 }));
     const dorsoT = tex(256, 512, pintaDorso), dorsoM = std({ map: dorsoT, roughness: 0.45, metalness: 0, envMapIntensity: 0.14 });
     const matsDorso = [marfil, marfil, marfil, dorsoM, marfil, marfil];
     const caras = {}, matsN = {}, matsG = {};
     function mats(f, gris) {              // un material por cara de ficha, en caché (y su versión gris para las que no se pueden jugar)
       const k = f[0] + '-' + f[1];
-      if (!caras[k]) { caras[k] = guarda(tex(256, 512, pintaCara(f[0], f[1]))); matsN[k] = [marfil, marfil, guarda(std({ map: caras[k], roughness: 0.5, metalness: 0, envMapIntensity: 0.1 })), dorsoM, marfil, marfil]; }
+      if (!caras[k]) { caras[k] = guarda(tex(256, 512, pintaCara(f[0], f[1]))); matsN[k] = [marfil, marfil, guarda(std(Object.assign({ map: caras[k], roughness: 0.5, metalness: 0, envMapIntensity: 0.1 }, tinte ? { color: tinte } : {}))), dorsoM, marfil, marfil]; }
       if (gris && !matsG[k]) matsG[k] = [marfilG, marfilG, guarda(std({ map: caras[k], color: 0x6f6d6a, roughness: 0.7, metalness: 0, envMapIntensity: 0.05 })), dorsoM, marfilG, marfilG];
       return gris ? matsG[k] : matsN[k];
     }
@@ -283,14 +285,14 @@
     };
 
     /* ---------------- mano del jugador ---------------- */
-    let manoMs = [], manoL = [], jug = [], llegada = null;
+    let manoMs = [], manoL = [], jug = [], llegada = null, sel = -1;
     function ordenarMano() {
       const n = manoMs.length; if (!n) return;
       const M = L.mano, dos = n > 7, porFila = dos ? Math.ceil(n / 2) : n;
       const largo = dos ? (M.z1b - M.z0b - 0.14) / 2 : M.z1 - M.z0;
       const esc = Math.min(largo / 2, M.ancho / Math.max(porFila, dos ? 5 : 6) * 0.9), paso = Math.min(M.ancho / porFila, esc * 1.14);
       manoMs.forEach((m, i) => {
-        const fila = dos && i >= porFila ? 1 : 0, k = fila ? i - porFila : i, nf = fila ? n - porFila : porFila, sube = jug.indexOf(i) >= 0, u = m.userData;
+        const fila = dos && i >= porFila ? 1 : 0, k = fila ? i - porFila : i, nf = fila ? n - porFila : porFila, sube = jug.indexOf(i) >= 0 || i === sel, u = m.userData;
         const z = dos ? (fila ? M.z1b - esc : M.z0b + esc) : (M.z0 + M.z1) / 2;
         u.obj.set((k - (nf - 1) / 2) * paso, REPISA + GROS / 2 * esc + 0.13 * esc + (sube ? 0.1 : 0), z - (sube ? esc * 0.17 : 0));
         u.esc = esc; u.jug = sube; m.material = mats(u.f, jug.length > 0 && !sube);
@@ -298,8 +300,9 @@
         if (u.brillo) u.brillo.visible = sube;
       });
     }
+    view.elegida = function (i) { sel = i; ordenarMano(); };
     view.mano = function (lista, jugables) {
-      const viejas = manoMs; manoMs = []; manoL = lista.map(f => [f[0], f[1]]); jug = (jugables || []).slice();
+      const viejas = manoMs; manoMs = []; manoL = lista.map(f => [f[0], f[1]]); jug = (jugables || []).slice(); sel = -1;
       const nuevas = [];
       manoL.forEach(f => {
         const k = viejas.findIndex(m => m && m.userData.f[0] === f[0] && m.userData.f[1] === f[1]); let m;
@@ -373,7 +376,7 @@
       let m = null;
       if (j === 0) {
         const i = manoL.findIndex(x => x[0] === f[0] && x[1] === f[1]);
-        if (i >= 0) { m = manoMs[i]; manoMs.splice(i, 1); manoL.splice(i, 1); jug = []; if (m.userData.brillo) m.userData.brillo.visible = false; m.material = mats(f, false); ordenarMano(); }
+        if (i >= 0) { m = manoMs[i]; manoMs.splice(i, 1); manoL.splice(i, 1); jug = []; sel = -1; if (m.userData.brillo) m.userData.brillo.visible = false; m.material = mats(f, false); ordenarMano(); }
       }
       if (!m) {
         m = nuevaFicha(f); const ms = riv[j - 1], v = ms && ms.length ? ms.splice(Math.floor(ms.length / 2), 1)[0] : null;

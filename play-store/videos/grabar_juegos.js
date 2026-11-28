@@ -1,5 +1,6 @@
 /*
- * Graba clips en movimiento de Juegos de Colombia (tejo, billar, parqués, dominó y el menú) para el video de 2 minutos.
+ * Graba clips en movimiento de Juegos de Colombia (tejo, bolirana, billar, parqués, dominó y el menú) para los videos
+ * de 2 min y de 2 min 20 s (TikTok).
  * Reloj virtual: cada cuadro avanza el juego exactamente 1/30 s (OJ.avanzar) y también los setTimeout de la interfaz,
  * así el clip sale fluido a 30 fps aunque el navegador sin GPU tarde en dibujar cada imagen.
  *   node play-store/videos/grabar_juegos.js <node_modules con puppeteer-core> [sesión] [dpr]
@@ -14,13 +15,69 @@ const WWW = 'file:///' + path.resolve(__dirname, '..', '..', 'OrbeJuegos', 'app'
 const OUT = path.join(__dirname, 'cache', 'juegos-clips');
 const FPS = 30;
 
-const PREFS = { v: 2, tejo: { modo: 'ia', dif: 1, meta: 27, nombre: 'Carlos', num: 10 },
+const PREFS = { v: 2, bolirana: { modo: 'ia', dif: 1, meta: 1500 }, tejo: { modo: 'ia', dif: 1, meta: 27, nombre: 'Carlos', num: 10 },
   billar: { modo: 'bola8', rival: 'local', dif: 1, meta: 10 }, parques: { modo: 'demo', n: 4, dif: 1 }, domino: { modo: 'parejas', dif: 1, meta: 100 } };
 
 // Brazo hacia atrás (~1 s) y lanzamiento del tejo
 const lanzarTejo = (lx, ly) => async (p, f) => {
   if (f >= 6 && f < 36) await p.evaluate(k => { const s = OJ.juego.st; s.arr = true; s.aim = 0; s.pot = 0.6 * Math.min(1, k / 26); }, f - 6);
   if (f === 36) await p.evaluate((x, y) => { OJ.juego.st.arr = false; OJ.juego.probar(x, y); }, lx, ly);
+};
+
+// Bolirana: un dedo desliza la bola hacia la rana (la bola lo sigue y sale la guía) y la suelta.
+// o.ef = efecto (curva), o.buscar = 'molino' | 'puente' (busca un tiro con ese efecto que caiga ahí), o.baila = la rana se mueve.
+const deslizarBola = o => async (p, f) => {
+  const F0 = 6, F1 = 34;
+  if (f === F0) await p.evaluate(o => {
+    const g = OJ.juego, sim = g.simular; let plan = { phi: 0, s: g.S_RANA, ef: 0 };
+    if (o.buscar) {
+      let mejor = null;
+      for (let phi = -0.2; phi <= 0.2 && !mejor; phi += 0.004) for (let s = 5.4; s <= 7.4 && !mejor; s += 0.02) {
+        const r = sim(phi, s, false, false, o.ef, g.st.tt, false).res; if (r.tipo === o.buscar) mejor = { phi, s, ef: o.ef };
+      }
+      plan = mejor || { phi: 0.1, s: 6.3, ef: o.ef };
+    }
+    window.__plan = plan;
+    const d = document.createElement('div'); d.id = 'dedo-video'; d.textContent = '👆';
+    Object.assign(d.style, { position: 'fixed', fontSize: '54px', zIndex: 50, pointerEvents: 'none', filter: 'drop-shadow(0 4px 6px rgba(0,0,0,.5))' });
+    document.body.appendChild(d);
+  }, o);
+  if (f >= F0 && f < F1) await p.evaluate((k, o) => {
+    const st = OJ.juego.st, pl = window.__plan, pot = (pl.s - 5.0) / 2.9, dy = pot * 0.4 * 640, ang = pl.phi / 0.4;
+    const e = k * k * (3 - 2 * k), bulge = -pl.ef * 0.12 * 360 * Math.sin(Math.PI * e);
+    st.arr = true; st.sx = 180; st.sy = 600; st.py = 600 - dy * e; st.px = 180 + Math.tan(ang) * dy * e + bulge;
+    st.pot = pot * e; st.aim = ang / 0.7; st.ef = pl.ef * e;
+    const d = document.getElementById('dedo-video'); d.style.left = (st.px - 22) + 'px'; d.style.top = (st.py - 6) + 'px';
+  }, (f - F0) / (F1 - F0 - 1), o);
+  if (f === F1) await p.evaluate(o => {
+    const g = OJ.juego, st = g.st; let pl = window.__plan;
+    if (o.baila) {          // la rana se mueve: busca el ángulo que la emboca justo ahora
+      let mejor = null;
+      for (let phi = -0.06; phi <= 0.06 && !mejor; phi += 0.0008) for (let s = g.S_RANA - 0.12; s <= g.S_RANA + 0.12 && !mejor; s += 0.01) {
+        if (g.simular(phi, s, false, false, 0, st.tt, true).res.tipo === 'rana') mejor = { phi, s, ef: 0 };
+      }
+      if (mejor) pl = mejor;
+    }
+    st.arr = false; document.getElementById('dedo-video').remove(); g.probar(pl.phi, pl.s, pl.ef);
+  }, o);
+};
+
+// Bolo criollo: un dedo desliza la bola hacia los palos (poca fuerza: rodando; mucha: por el aire) y la suelta con un tiro que tumba los tres (¡chuza!)
+const deslizarBolo = o => async (p, f) => {
+  const F0 = 6, F1 = 34;
+  if (f === F0) await p.evaluate(o => {
+    window.__plan = OJ.juego.buscar(o.modo, 3, 0);
+    const d = document.createElement('div'); d.id = 'dedo-video'; d.textContent = '👆';
+    Object.assign(d.style, { position: 'fixed', fontSize: '54px', zIndex: 50, pointerEvents: 'none', filter: 'drop-shadow(0 4px 6px rgba(0,0,0,.5))' });
+    document.body.appendChild(d);
+  }, o);
+  if (f >= F0 && f < F1) await p.evaluate(k => {
+    const st = OJ.juego.st, pl = window.__plan;
+    const pot = pl.modo === 'aire' ? 0.5 + (pl.s - 11.5) / 7 * 0.5 : Math.max(0.12, (pl.s - 3.5) / 7 * 0.5), dy = pot * 0.4 * 640, ang = pl.phi / 0.06 * 0.7, e = k * k * (3 - 2 * k);
+    st.arr = true; st.sx = 180; st.sy = 600; st.py = 600 - dy * e; st.px = 180 + Math.tan(ang) * dy * e; st.pot = pot * e; st.aim = ang / 0.7; st.ef = 0;
+    const d = document.getElementById('dedo-video'); d.style.left = (st.px - 22) + 'px'; d.style.top = (st.py - 6) + 'px';
+  }, (f - F0) / (F1 - F0 - 1));
+  if (f === F1) await p.evaluate(() => { const g = OJ.juego, pl = window.__plan; g.st.arr = false; document.getElementById('dedo-video').remove(); g.probar(pl.modo, pl.phi, pl.s, pl.ef); });
 };
 
 // Tiro de billar que mete una bola: bola fantasma hacia la tronera más fácil con el camino despejado
@@ -49,6 +106,12 @@ const tiroBillar = async p => p.evaluate(() => {
 
 const SESIONES = {
   menu: { q: '', clips: [{ name: 'menu', secs: 4 }] },
+  bolo1: { q: 'juego=bolo&modo=ia', clips: [{ name: 'bolo-aire', secs: 9, act: deslizarBolo({ modo: 'aire' }) }] },
+  bolo2: { q: 'juego=bolo&modo=ia', clips: [{ name: 'bolo-piso', secs: 8.5, act: deslizarBolo({ modo: 'piso' }) }] },
+  bolirana1: { q: 'juego=bolirana&modo=ia', clips: [{ name: 'bolirana-rana', secs: 7.5, act: deslizarBola({}) }] },
+  bolirana2: { q: 'juego=bolirana&modo=ia', clips: [{ name: 'bolirana-curva', secs: 7, act: deslizarBola({ ef: -0.8, buscar: 'molino' }) }] },
+  bolirana3: { q: 'juego=bolirana&modo=ia', clips: [{ name: 'bolirana-baila', secs: 7.5, pre: p => p.evaluate(() => { const st = OJ.juego.st; st.baila = true; st.ronda = 3; }),
+    act: deslizarBola({ baila: true }) }] },
   tejo1: { q: 'juego=tejo', clips: [{ name: 'tejo-mecha', secs: 6.5, act: lanzarTejo(0.225, 0) }] },
   tejo2: { q: 'juego=tejo', clips: [{ name: 'tejo-bocin', secs: 6.5, act: lanzarTejo(0, 0) }] },
   tejo3: { q: 'juego=tejo', clips: [{ name: 'tejo-cerca', secs: 6, act: lanzarTejo(0.02, 0.25) }] },
@@ -79,7 +142,7 @@ async function sesion(b, key, S) {
   await p.setViewport({ width: 360, height: 640, deviceScaleFactor: DPR, isMobile: true, hasTouch: true });
   await p.evaluateOnNewDocument(prefs => {
     localStorage.setItem('juegos.prefs', prefs);
-    localStorage.setItem('juegos.parques.ayuda2', '1'); localStorage.setItem('juegos.domino.ayuda2', '1');
+    localStorage.setItem('juegos.parques.ayuda2', '1'); localStorage.setItem('juegos.domino.ayuda3', '1');
     const pn = performance.now.bind(performance), dn = Date.now, rST = window.setTimeout.bind(window), rCT = window.clearTimeout.bind(window);
     let frozen = false, vt = 0, t0 = 0, d0 = 0, id = 1e7; const q = new Map();
     window.__vtFreeze = () => { t0 = pn(); d0 = dn(); vt = 0; frozen = true; };
@@ -93,7 +156,7 @@ async function sesion(b, key, S) {
   p.on('pageerror', e => console.log('  [error página]', e.message));
   const cdp = await p.target().createCDPSession();
   await cdp.send('Animation.enable');
-  await p.goto(WWW + '?captura=1&dpr=' + DPR + (S.q ? '&' + S.q : ''), { waitUntil: 'load' });
+  await p.goto(WWW + '?captura=1&dpr=' + DPR + (S.q ? '&' + S.q : ''), { waitUntil: 'load', timeout: 600000 });      // con la calidad alta, Chrome sin GPU tarda en cargar
   await p.waitForFunction(() => window.__listo, { timeout: 300000 });
   await new Promise(r => setTimeout(r, 2500));
   await p.evaluate(() => { OJ.mudo = true; document.querySelectorAll('.velo .btn').forEach(x => x.click()); });

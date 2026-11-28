@@ -187,7 +187,8 @@
     [[-3.1, -3.5], [3.1, -3.5], [-4.7, 0], [4.7, 0], [-4.7, 3.4], [4.7, 3.4]].forEach(p => { OJ.sprite(scene, 0xffb45e, V(p[0], 2.2, p[1]), 1.5, 0.5, true); OJ.sprite(scene, 0xfff0d0, V(p[0], 2.2, p[1]), 0.3, 0.9, true); });      // apliques de pared
 
     /* paño: tela fina que se repite; encima va un velo con la luz de la lámpara (claro al centro) y la sombra de las bandas */
-    const feltC = pool ? '#17834c' : '#1f63b8';
+    const panoSk = OJ.prog && OJ.prog.estilo('billar.pano');
+    const feltC = (panoSk && panoSk.color) || (pool ? '#17834c' : '#1f63b8');      // paño de la tienda o el clásico
     const panoT = tex(512, 512, (g, w, h) => {
       const c = new THREE.Color(feltC), id = g.createImageData(w, h), d = id.data;
       for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
@@ -328,9 +329,75 @@
     Object.assign(sol.shadow.camera, { left: -1.15, right: 1.15, top: 1.95, bottom: -1.95, near: 1.5, far: 5.5 }); sol.shadow.bias = -0.0004; sol.shadow.normalBias = 0.003; scene.add(sol);
 
     /* bolas: textura nítida (el redondel del número se corrige para que salga redondo sobre la esfera), barniz brillante y sombra de contacto */
+    const tema = (OJ.prog && OJ.prog.estilo('billar.bolas').id) || 'clasicas';
+    const mezcla = (a, b, k) => { const x = new THREE.Color(a).lerp(new THREE.Color(b), k); return '#' + x.getHexString(); };
+    /* Bolas épicas de la tienda (diseños propios): fondo de cada tema; los números y los discos se pintan igual en todos */
+    function fondoTema(g, w, h, i, c, raya) {
+      const RAD = h / PI;
+      if (tema === 'galaxia') {
+        const base = i === 0 ? '#c9ccd4' : mezcla(c, '#0a0620', 0.55);
+        g.fillStyle = i === 0 ? '#d9dbe2' : '#07041a'; g.fillRect(0, 0, w, h);
+        if (i === 0) { for (let k = 0; k < 40; k++) { const x = rnd() * w, y = rnd() * h, r = 3 + rnd() * 14, q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, 'rgba(90,92,104,.6)'); q.addColorStop(.8, 'rgba(150,152,162,.35)'); q.addColorStop(1, 'rgba(200,200,210,0)'); g.fillStyle = q; g.beginPath(); g.arc(x, y, r, 0, 6.3); g.fill(); } return; }
+        const y0 = raya ? h * 0.305 : 0, alto = raya ? h * 0.39 : h;
+        for (let k = 0; k < 22; k++) { const x = rnd() * w, y = y0 + rnd() * alto, r = 20 + rnd() * 50, q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, mezcla(c, '#ffffff', 0.25) + 'aa'); q.addColorStop(.5, base + '66'); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(x - r, y - r, 2 * r, 2 * r); }
+        for (let k = 0; k < 160; k++) { g.fillStyle = 'rgba(255,255,255,' + (0.4 + rnd() * 0.6).toFixed(2) + ')'; g.fillRect(rnd() * w, rnd() * h, rnd() < .1 ? 2 : 1, rnd() < .1 ? 2 : 1); }
+      } else if (tema === 'lava') {
+        g.fillStyle = i === 0 ? '#e9e2d6' : '#140c0a'; g.fillRect(0, 0, w, h);
+        for (let k = 0; k < 600; k++) { g.fillStyle = 'rgba(' + (i === 0 ? '120,100,80' : '60,40,36') + ',' + (rnd() * .4).toFixed(2) + ')'; g.fillRect(rnd() * w, rnd() * h, 2, 2); }
+        const col = i === 0 ? '#ff9a3a' : c, y0 = raya ? h * 0.305 : 0, alto = raya ? h * 0.39 : h;
+        if (raya) { g.fillStyle = mezcla(c, '#000', 0.35); g.fillRect(0, y0, w, alto); }
+        g.strokeStyle = mezcla(col, '#ffe9a0', 0.35); g.lineCap = 'round';
+        for (let k = 0; k < (i === 0 ? 10 : 34); k++) { let x = rnd() * w, y = y0 + rnd() * alto; g.lineWidth = 1.5 + rnd() * 3; g.beginPath(); g.moveTo(x, y); for (let j = 0; j < 5; j++) { x += (rnd() - .5) * 60; y = Math.max(y0, Math.min(y0 + alto, y + (rnd() - .5) * 40)); g.lineTo(x, y); } g.stroke(); }
+      } else if (tema === 'neon') {
+        g.fillStyle = i === 0 ? '#eef6ff' : '#0a0a12'; g.fillRect(0, 0, w, h);
+        const col = i === 0 ? '#3ff3ff' : mezcla(c, '#ffffff', 0.25);
+        if (raya) { g.fillStyle = col; g.fillRect(0, h * 0.305, w, 6); g.fillRect(0, h * 0.695 - 6, w, 6); g.globalAlpha = .25; g.fillRect(0, h * 0.305, w, h * 0.39); g.globalAlpha = 1; }
+        else { g.strokeStyle = col; g.lineWidth = 7; [0.22, 0.5, 0.78].forEach(t => { g.beginPath(); g.moveTo(0, h * t); g.lineTo(w, h * t); g.stroke(); }); }
+      } else if (tema === 'oro') {
+        const base = i === 0 ? '#f4efe2' : raya ? '#0b0a09' : mezcla(c, '#000', 0.45);
+        g.fillStyle = base; g.fillRect(0, 0, w, h);
+        if (raya) { g.fillStyle = mezcla(c, '#000', 0.3); g.fillRect(0, h * 0.305, w, h * 0.39); }
+        g.strokeStyle = i === 0 ? 'rgba(200,160,70,.7)' : '#e9c25a'; g.lineCap = 'round';
+        for (let k = 0; k < (i === 0 ? 8 : 18); k++) { let x = rnd() * w, y = rnd() * h; g.lineWidth = 0.8 + rnd() * 2.2; g.beginPath(); g.moveTo(x, y); for (let j = 0; j < 8; j++) { x += 14 + rnd() * 30; y += (rnd() - .5) * 26; g.lineTo(x, y); } g.stroke(); }
+        if (raya) { g.fillStyle = '#e9c25a'; g.fillRect(0, h * 0.305 - 3, w, 3); g.fillRect(0, h * 0.695, w, 3); }
+      } else if (tema === 'carnaval') {
+        const base = i === 0 ? '#fbf8f0' : raya ? '#fbf8f0' : c;
+        g.fillStyle = base; g.fillRect(0, 0, w, h);
+        if (raya) { g.fillStyle = c; g.fillRect(0, h * 0.305, w, h * 0.39); }
+        const confeti = ['#ff3a5a', '#ffe14d', '#2ecc71', '#38bdf8', '#a78bfa', '#ff8a1a', '#ffffff'];
+        for (let k = 0; k < 70; k++) { g.save(); g.translate(rnd() * w, rnd() * h); g.rotate(rnd() * 6.3); g.fillStyle = confeti[k % confeti.length]; g.fillRect(-5, -2, 10, 4); g.restore(); }
+        g.lineWidth = 3; for (let k = 0; k < 4; k++) { g.strokeStyle = confeti[(k * 2 + i) % confeti.length]; g.beginPath(); for (let x = 0; x <= w; x += 6) g.lineTo(x, h * (0.2 + k * 0.2) + Math.sin(x / 18 + k) * 8); g.stroke(); }
+      } else if (tema === 'marmol') {
+        const base = i === 0 ? '#f4f2ee' : raya ? '#f1eee8' : mezcla(c, '#ffffff', 0.1);
+        g.fillStyle = base; g.fillRect(0, 0, w, h);
+        if (raya) { g.fillStyle = c; g.fillRect(0, h * 0.305, w, h * 0.39); }
+        g.lineCap = 'round';
+        for (let k = 0; k < 16; k++) { let x = rnd() * w, y = rnd() * h; g.strokeStyle = k % 3 ? 'rgba(255,255,255,.55)' : 'rgba(40,30,30,.35)'; g.lineWidth = 0.6 + rnd() * 2.4; g.beginPath(); g.moveTo(x, y); for (let j = 0; j < 10; j++) { x += 8 + rnd() * 26; y += (rnd() - .5) * 22; g.lineTo(x, y); } g.stroke(); }
+      } else if (tema === 'cristal') {
+        const tinte = i === 0 ? '#f4fbff' : mezcla(c, '#ffffff', 0.15);
+        g.fillStyle = raya ? '#eef8ff' : tinte; g.fillRect(0, 0, w, h);
+        if (raya) { g.fillStyle = tinte; g.fillRect(0, h * 0.305, w, h * 0.39); }
+        for (let k = 0; k < 14; k++) { g.fillStyle = 'rgba(255,255,255,' + (0.15 + rnd() * .25).toFixed(2) + ')'; g.beginPath(); g.ellipse(rnd() * w, rnd() * h, 6 + rnd() * 30, 2 + rnd() * 5, rnd() * 3, 0, 6.3); g.fill(); }
+      }
+      void RAD;
+    }
     function bolaTex(i) {
       return tex(512, 256, (g, w, h) => {
         const RAD = h / PI, MARFIL = '#f6f1e2';
+        if (pool && tema !== 'clasicas') {
+          const c = i === 0 ? '#ffffff' : COL[i > 8 ? i - 8 : i];
+          fondoTema(g, w, h, i, c, i > 8);
+          const disco = (u, a, color) => { g.fillStyle = color; g.beginPath(); for (let k = 0; k < 56; k++) { const t = k / 56 * 2 * PI; g.lineTo(u * w + Math.atan2(Math.sin(a) * Math.cos(t), Math.cos(a)) * RAD, h / 2 - Math.asin(Math.sin(a) * Math.sin(t)) * RAD); } g.closePath(); g.fill(); };
+          if (i === 0) { [0, 0.5].forEach(u => disco(u, 0.13, tema === 'neon' ? '#3ff3ff' : tema === 'lava' ? '#ff6a1a' : tema === 'oro' ? '#c8962a' : '#d61f2c')); return; }
+          const fondoN = tema === 'oro' ? '#e9c25a' : tema === 'neon' ? '#0a0a12' : '#fbf8ee', letra = tema === 'neon' ? mezcla(c, '#ffffff', 0.3) : '#141414';
+          [0.25, 0.75].forEach(u => {
+            disco(u, 0.41, fondoN);
+            if (tema === 'neon') { g.strokeStyle = letra; g.lineWidth = 3; g.beginPath(); for (let k = 0; k <= 56; k++) { const t = k / 56 * 2 * PI, a = 0.41; g.lineTo(u * w + Math.atan2(Math.sin(a) * Math.cos(t), Math.cos(a)) * RAD, h / 2 - Math.asin(Math.sin(a) * Math.sin(t)) * RAD); } g.stroke(); }
+            g.fillStyle = letra; g.font = '900 ' + (i > 9 ? 37 : 47) + 'px Nunito, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(i), u * w, h / 2 + 3);
+            if (i === 6 || i === 9) g.fillRect(u * w - 11, h / 2 + 20, 22, 3.5);
+          });
+          return;
+        }
         const disco = (u, a, color) => { g.fillStyle = color; g.beginPath(); for (let k = 0; k < 56; k++) { const t = k / 56 * 2 * PI; g.lineTo(u * w + Math.atan2(Math.sin(a) * Math.cos(t), Math.cos(a)) * RAD, h / 2 - Math.asin(Math.sin(a) * Math.sin(t)) * RAD); } g.closePath(); g.fill(); };
         const puntos = color => { [0, 0.25, 0.5, 0.75, 1].forEach(u => disco(u, 0.13, color)); g.fillStyle = color; g.fillRect(0, 0, w, 0.13 * RAD); g.fillRect(0, h - 0.13 * RAD, w, 0.13 * RAD); };      // seis puntitos para que se note el giro
         if (!pool) { g.fillStyle = [MARFIL, '#f2c21a', '#cf1f2b'][i]; g.fillRect(0, 0, w, h); puntos(i === 2 ? '#ffffff' : '#c2261e'); return; }
@@ -345,7 +412,14 @@
       });
     }
     const bG = new THREE.SphereGeometry(BR, 36, 24), BRILLO = 1.5;
-    const bolas = fis.b.map((_, i) => { const m = mesh(scene, bG, std({ map: bolaTex(i), roughness: 0.07, metalness: 0, envMapIntensity: BRILLO })); m.receiveShadow = false; return m; });
+    const bolas = fis.b.map((_, i) => {
+      const t = bolaTex(i), o = { map: t, roughness: 0.07, metalness: 0, envMapIntensity: BRILLO };
+      if (pool && (tema === 'lava' || tema === 'neon')) Object.assign(o, { emissive: 0xffffff, emissiveMap: t, emissiveIntensity: tema === 'lava' ? 0.55 : 0.4 });      // las grietas y el neón brillan solos
+      if (pool && tema === 'oro') Object.assign(o, { metalness: 0.35, roughness: 0.12 });
+      if (pool && tema === 'marmol') Object.assign(o, { roughness: 0.1, envMapIntensity: 1.8 });
+      if (pool && tema === 'cristal') Object.assign(o, { transparent: true, opacity: 0.82, roughness: 0.03, envMapIntensity: 2.2 });
+      const m = mesh(scene, bG, std(o)); m.receiveShadow = false; return m;
+    });
     const prev = fis.b.map(() => ({ x: 0, z: 0 })), qTmp = new THREE.Quaternion(), ejeTmp = V(0, 0, 0), ejeY = V(0, 1, 0), ejeZ = V(0, 0, 1);
     const est = fis.b.map(() => ({ c: 0, t: 0, x: 0, z: 0, tx: 0, tz: 0 }));      // c: 0 en la mesa · 1 cayendo a la tronera · 2 guardada · 3 volviendo a la mesa
     const sPos = new Float32Array(NB * 12), sUv = new Float32Array(NB * 8), sIdx = [], sG = new THREE.BufferGeometry();
@@ -438,18 +512,48 @@
     const LT = 1.46;
     const tacoG = new THREE.LatheGeometry([[0.0002, 0], [0.0052, 0.0008], [0.0061, 0.0035], [0.0063, 0.011], [0.0066, 0.034], [0.0086, 0.4], [0.0102, 0.739], [0.0107, 0.741], [0.0107, 0.767], [0.0104, 0.769], [0.0138, 1.33], [0.0147, 1.42], [0.0145, 1.45], [0.012, LT], [0.0002, LT]].map(p => V2(p[0], p[1])), 18);
     { const p = tacoG.attributes.position, uv = tacoG.attributes.uv; for (let i = 0; i < p.count; i++) uv.setY(i, 1 - p.getY(i) / LT); }
+    const tk0 = (OJ.prog && OJ.prog.estilo('billar.taco').t) || { arce: '#ecd6aa', culata: '#3a160a', puntas: '#1d7a52', agarre: '#15120f', virola: '#d3d6dc' };      // taco de la tienda
     const tacoM = std({ roughness: 0.3, metalness: 0, envMapIntensity: 0.8, side: THREE.DoubleSide, transparent: true, map: tex(64, 2048, (g, w, h) => {
       const m = h / LT, tramo = (a, b, color) => { g.fillStyle = color; g.fillRect(0, a * m, w, (b - a) * m + 1); };
-      tramo(0, 0.74, '#ecd6aa');
+      tramo(0, 0.74, tk0.arce);
       for (let i = 0; i < 170; i++) { g.fillStyle = 'rgba(' + (rnd() < .6 ? '150,104,48' : '255,246,218') + ',' + (0.05 + rnd() * 0.1).toFixed(3) + ')'; g.fillRect(rnd() * w, (0.03 + rnd() * 0.7) * m, 1, 20 + rnd() * 170); }
       tramo(0, 0.011, '#2a66d6'); tramo(0.011, 0.034, '#f7f3e8'); g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(0, 0.011 * m - 1, w, 2); g.fillRect(0, 0.034 * m - 1, w, 2);
-      tramo(0.74, 0.769, '#d3d6dc'); g.fillStyle = '#6b6f76'; g.fillRect(0, 0.74 * m, w, 4); g.fillRect(0, 0.7545 * m - 1.5, w, 3); g.fillRect(0, 0.769 * m - 3, w, 4); g.fillStyle = '#ffffff'; g.fillRect(0, 0.746 * m, w, 3); g.fillRect(0, 0.76 * m, w, 3);
-      tramo(0.769, 1.06, '#3a160a');
+      tramo(0.74, 0.769, tk0.virola); g.fillStyle = '#6b6f76'; g.fillRect(0, 0.74 * m, w, 4); g.fillRect(0, 0.7545 * m - 1.5, w, 3); g.fillRect(0, 0.769 * m - 3, w, 4); g.fillStyle = '#ffffff'; g.fillRect(0, 0.746 * m, w, 3); g.fillRect(0, 0.76 * m, w, 3);
+      tramo(0.769, 1.06, tk0.culata);
       for (let i = 0; i < 90; i++) { g.fillStyle = 'rgba(' + (rnd() < .5 ? '10,2,0' : '150,70,30') + ',' + (0.08 + rnd() * 0.14).toFixed(3) + ')'; g.fillRect(rnd() * w, (0.77 + rnd() * 0.29) * m, 1, 20 + rnd() * 120); }
-      for (let k = 0; k < 4; k++) { const cx = (k + 0.5) * w / 4; [['#1d7a52', 0.105], ['#ecd6aa', 0.078]].forEach(q => { g.fillStyle = q[0]; g.beginPath(); g.moveTo(cx, 0.8 * m); g.lineTo(cx + w * q[1], 1.06 * m); g.lineTo(cx - w * q[1], 1.06 * m); g.closePath(); g.fill(); }); }      // puntas de arce
-      tramo(1.06, 1.068, '#d2aa52'); tramo(1.068, 1.33, '#15120f');
+      if (!tk0.patron) for (let k = 0; k < 4; k++) { const cx = (k + 0.5) * w / 4; [[tk0.puntas, 0.105], [tk0.arce, 0.078]].forEach(q => { g.fillStyle = q[0]; g.beginPath(); g.moveTo(cx, 0.8 * m); g.lineTo(cx + w * q[1], 1.06 * m); g.lineTo(cx - w * q[1], 1.06 * m); g.closePath(); g.fill(); }); }      // puntas de arce
+      else {      // tacos épicos de la tienda: dibujo en el cuerpo del taco (la textura da la vuelta al taco a lo ancho)
+        const y0 = 0.045 * m, y1 = 1.055 * m, L = y1 - y0;      // todo el taco (lo que se ve al jugar es la parte de adelante)
+        g.save(); g.beginPath(); g.rect(0, y0, w, L); g.clip();
+        if (tk0.patron === 'llamas') {
+          const gr = g.createLinearGradient(0, y0, 0, y1); gr.addColorStop(0, '#120604'); gr.addColorStop(1, '#3a0a04'); g.fillStyle = gr; g.fillRect(0, y0, w, L);
+          [['#ff3a0a', 1], ['#ff8a1a', 0.78], ['#ffd34d', 0.5]].forEach(([col, k]) => { g.fillStyle = col; for (let i = 0; i < 6; i++) { const cx = (i + 0.5) * w / 6, alto = L * k * (0.55 + 0.25 * Math.sin(i * 2.3)); g.beginPath(); g.moveTo(cx - w / 9, y1); g.quadraticCurveTo(cx - w / 14, y1 - alto * 0.6, cx + w / 30, y1 - alto); g.quadraticCurveTo(cx + w / 20, y1 - alto * 0.5, cx + w / 9, y1); g.fill(); } });
+        } else if (tk0.patron === 'galaxia') {
+          const gr = g.createLinearGradient(0, y0, 0, y1); gr.addColorStop(0, '#0a0620'); gr.addColorStop(.5, '#2a0f6a'); gr.addColorStop(1, '#05030f'); g.fillStyle = gr; g.fillRect(0, y0, w, L);
+          for (let i = 0; i < 34; i++) { const x = rnd() * w, y = y0 + rnd() * L, r = 10 + rnd() * 30, q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, i % 2 ? 'rgba(255,90,210,.55)' : 'rgba(90,160,255,.55)'); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(x - r, y - r, 2 * r, 2 * r); }
+          for (let i = 0; i < 900; i++) { g.fillStyle = 'rgba(255,255,255,' + (0.5 + rnd() * 0.5).toFixed(2) + ')'; g.fillRect(rnd() * w, y0 + rnd() * L, rnd() < 0.1 ? 2 : 1, rnd() < 0.1 ? 2 : 1); }
+        } else if (tk0.patron === 'rayo') {
+          g.fillStyle = '#0b0f1e'; g.fillRect(0, y0, w, L);
+          g.strokeStyle = '#3ff3ff'; g.shadowColor = '#3ff3ff'; g.shadowBlur = 8; g.lineWidth = 3;
+          for (let i = 0; i < 3; i++) { let x = (i + 0.5) * w / 3, y = y0; g.beginPath(); g.moveTo(x, y); while (y < y1) { y += 14 + rnd() * 18; x += (rnd() - .5) * 18; g.lineTo(x, y); } g.stroke(); }
+          g.shadowBlur = 0;
+        } else if (tk0.patron === 'tricolor') {
+          const n = 32; for (let i = 0; i < n; i++) { g.fillStyle = ['#fcd116', '#fcd116', '#003893', '#ce1126'][i % 4]; g.fillRect(0, y0 + i * L / n, w, L / n + 1); }
+          g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(0, y0, w * 0.18, L);
+        } else if (tk0.patron === 'diamantes') {
+          g.fillStyle = '#140c08'; g.fillRect(0, y0, w, L);
+          for (let i = 0; i < 30; i++) for (let k = 0; k < 2; k++) {
+            const cx = (k + 0.5) * w / 2, cy = y0 + (i + 0.5) * L / 30, rx = w * 0.16, ry = L / 30 * 0.42, gr = g.createLinearGradient(cx - rx, cy - ry, cx + rx, cy + ry);
+            gr.addColorStop(0, '#ffffff'); gr.addColorStop(.45, '#c8e8ff'); gr.addColorStop(.55, '#f4d8ff'); gr.addColorStop(1, '#8aa8c8'); g.fillStyle = gr;
+            g.beginPath(); g.moveTo(cx, cy - ry); g.lineTo(cx + rx, cy); g.lineTo(cx, cy + ry); g.lineTo(cx - rx, cy); g.closePath(); g.fill(); g.strokeStyle = '#d4a838'; g.lineWidth = 1.5; g.stroke();
+          }
+        }
+        g.restore();
+        g.fillStyle = tk0.virola; g.fillRect(0, y0, w, 3); g.fillRect(0, y1 - 3, w, 3); g.fillRect(0, 0.74 * m, w, 0.029 * m);      // anillos y unión de metal
+      }
+      tramo(1.06, 1.068, '#d2aa52'); tramo(1.068, 1.33, tk0.agarre);
       for (let y = 1.068 * m; y < 1.33 * m; y += 3) { g.fillStyle = 'rgba(255,255,255,.09)'; g.fillRect(0, y, w, 1); }      // agarre de lino
-      tramo(1.33, 1.338, '#d2aa52'); tramo(1.338, 1.42, '#3a160a'); tramo(1.36, 1.367, '#f1ead8'); tramo(1.392, 1.399, '#f1ead8'); tramo(1.42, LT, '#0b0b0b');
+      tramo(1.33, 1.338, '#d2aa52'); tramo(1.338, 1.42, tk0.culata); tramo(1.36, 1.367, '#f1ead8'); tramo(1.392, 1.399, '#f1ead8'); tramo(1.42, LT, '#0b0b0b');
     }) });
     const taco = new THREE.Mesh(tacoG, tacoM); taco.castShadow = true; taco.renderOrder = 3; scene.add(taco);
     const ejeTaco = V(0, 0, 0), tk = { x: 0, z: 0, ang: 0, pot: 0, lado: 0, alto: 0, el: 0.09, ok: false };
@@ -626,7 +730,7 @@
       if (pool) return evaluarPool();
       const e = fis.ev, ok = e.bolas.length === 2 && (!tres || e.antes2 >= 3), t = st.turno;
       if (ok) {
-        st.pts[t]++; sumaPill(t); OJ.snd.punto(); OJ.vib(60);
+        st.pts[t]++; sumaPill(t); OJ.snd.punto(); OJ.vib(60); if (!esIA(t) && OJ.prog) OJ.prog.evento('billar.carambola');
         OJ.gran('¡Carambola!', tres ? 'A ' + e.antes2 + ' bandas · +1 punto' : '+1 punto · sigues tacando', '#3ee0b0'); pintar();
         return espera(1.5, st.pts[t] >= opt.meta ? () => terminar(t) : turnoNuevo);
       }
@@ -669,6 +773,7 @@
       if (b9 && r.obj.indexOf(9) >= 0) reponer(9, 0, -0.71);
       if (!b9 && !st.grupo[t] && !r.falta) { const p = r.obj.filter(i => i !== 8)[0]; if (p) { st.grupo[t] = tipo(p); st.grupo[1 - t] = tipo(p) === 'lisas' ? 'rayadas' : 'lisas'; } }
       if (r.blanca) reponer(0, 0, 0.71);
+      if (!r.falta && !esIA(t) && OJ.prog) { const n = r.obj.filter(i => i !== 8 && i !== 9).length; if (n) OJ.prog.evento('billar.mete', n); }      // misiones y logros
       if (r.falta) { OJ.snd.falla(); OJ.gran('Falta', r.motivo, '#ff8a8a', 1700); return espera(1.7, pasar); }
       if (r.sigue) { OJ.snd.punto(); OJ.vib(50); OJ.gran(r.obj.length > 1 ? '¡' + r.obj.length + ' bolas!' : '¡Adentro!', 'Sigues tacando', '#3ee0b0', 1300); pintar(); return espera(1.2, turnoNuevo); }
       espera(0.8, pasar);

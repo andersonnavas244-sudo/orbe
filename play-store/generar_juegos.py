@@ -27,7 +27,10 @@ OUT = os.path.join(HERE, 'juegos')
 AMARILLO, AZUL, ROJO = (252, 209, 22), (0, 56, 147), (206, 17, 38)
 ORO = (255, 211, 77)
 TEXTS = {
-    'menu': ('Los juegos de Colombia', 'tejo, billar, parqués y dominó en 3D'),
+    'menu': ('Los juegos de Colombia', '6 juegos colombianos en 3D'),
+    'bolo': ('¡Chuza en el bolo criollo!', 'por el aire o rodando, como en la cancha'),
+    'bolirana-rana': ('¡Embócala en la rana!', 'bolirana 3D: la boca de la rana vale 100'),
+    'bolirana-efecto': ('Bolirana con efecto', 'desliza la bola y haz la curva con el dedo'),
     'tejo-apunta': ('Tejo en 3D', 'jala el dedo, apunta al bocín y suelta'),
     'tejo-mecha': ('¡Revienta la mecha!', 'mano 1 · mecha 3 · embocinada 6 · moñona 9'),
     'billar-bola8': ('Pool bola 8 y bola 9', 'y también carambola y tres bandas'),
@@ -130,7 +133,7 @@ def store():
     os.makedirs(out_dir, exist_ok=True)
     W, H = 1080, 1920
     for i, (clave, ruta) in enumerate(capturas(), start=1):
-        t1, t2 = TEXTS.get(clave, ('Juegos de Colombia', 'tejo, billar, parqués y dominó'))
+        t1, t2 = TEXTS.get(clave, ('Juegos de Colombia', 'tejo, bolirana, billar, parqués y dominó'))
         img = fondo(W, H, seed=i, franja=(H * 0.80, -14, 26))
         # la franja pequeña de la app, arriba del título
         d = ImageDraw.Draw(img)
@@ -164,9 +167,9 @@ def feature():
     W, H = 1024 * S, 500 * S
     img = fondo(W, H, seed=9, franja=(H * 0.80, -12, 15 * S), luces=40)
     shots = dict(capturas())
-    # tres celulares a la derecha: billar y dominó atrás, el tejo adelante
-    for clave, ancho, ang, cx, cy in (('billar-bola8', 190 * S, -9, 0.625, 0.57), ('domino', 190 * S, 9, 0.935, 0.57),
-                                      ('tejo-apunta', 226 * S, 0, 0.785, 0.55)):
+    # tres celulares a la derecha: el tejo y el billar atrás, la bolirana (lo nuevo) adelante
+    for clave, ancho, ang, cx, cy in (('bolo', 190 * S, -9, 0.625, 0.57), ('billar-bola8', 190 * S, 9, 0.935, 0.57),
+                                      ('bolirana-rana', 226 * S, 0, 0.785, 0.55)):
         if clave not in shots:
             continue
         ph = telefono_girado(shots[clave], ancho, ang)
@@ -190,8 +193,9 @@ def feature():
         img.alpha_composite(sh.filter(ImageFilter.GaussianBlur(5 * S)))
         ImageDraw.Draw(img).text((x0, y), txt, font=f1, fill=col)
     d = ImageDraw.Draw(img)
-    d.text((x0 + 4 * S, 300 * S), 'Tejo, billar, parqués y dominó', font=texto(28 * S), fill=(236, 228, 255))
-    d.text((x0 + 4 * S, 346 * S), 'de 1 a 4 jugadores · sin internet', font=texto(26 * S), fill=(255, 211, 77))
+    d.text((x0 + 4 * S, 290 * S), 'Tejo, bolirana, bolo criollo,', font=texto(23 * S), fill=(236, 228, 255))
+    d.text((x0 + 4 * S, 320 * S), 'billar, parqués y dominó', font=texto(23 * S), fill=(236, 228, 255))
+    d.text((x0 + 4 * S, 362 * S), 'de 1 a 4 jugadores · sin internet', font=texto(26 * S), fill=(255, 211, 77))
     img.convert('RGB').resize((1024, 500), Image.LANCZOS).save(os.path.join(OUT, 'destacada-1024x500.png'), optimize=True)
     print('  -> juegos/destacada-1024x500.png')
 

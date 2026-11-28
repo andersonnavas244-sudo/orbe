@@ -2,11 +2,11 @@
  * Capturas reales de Juegos de Colombia para Google Play (teléfono 1080x1920) y miniaturas del menú.
  * Abre el juego directamente desde los archivos (no hace falta servidor) con Chrome + puppeteer-core.
  *   node play-store/capturas_juegos.js <carpeta node_modules con puppeteer-core> [paso]
- * paso: todo (por defecto) | miniaturas | menu | tejo | billar | parques | domino | ganaste
+ * paso: todo (por defecto) | miniaturas | menu | bolirana | bolo | tejo | billar | parques | domino | ganaste
  * ("todo" hace primero las miniaturas, para que el menú salga con ellas).
  *
  * Genera:
- *   play-store/juegos/capturas/telefono-1..8-*.png    1080x1920
+ *   play-store/juegos/capturas/telefono-1..8-*.png    1080x1920 (Google Play acepta 8: menú, 2 de bolirana, tejo, billar, parqués, dominó y ¡ganaste!)
  *   OrbeJuegos/app/src/main/assets/www/img/{tejo,billar,parques,domino}.jpg   miniaturas 600x600 del menú (sin marcador)
  * Usa los ganchos de prueba de los juegos: OJ.avanzar(seg), OJ.juego.probar(...), OJ.juego.st, y en parqués
  * OJ.juego.poner/forzar/tirar/tocarFicha, en dominó OJ.juego.tocarFicha/tocarLado.
@@ -37,7 +37,7 @@ const BILLAR_GIRO = +(process.env.GIRO || 0.04), BILLAR_MINI = (process.env.MINI
     await p.evaluateOnNewDocument(s => {
       localStorage.clear();
       localStorage.setItem('juegos.cfg', JSON.stringify({ sonido: false, vibrar: true }));
-      ['parques.ayuda2', 'domino.ayuda2'].forEach(k => localStorage.setItem('juegos.' + k, '1')); localStorage.setItem('juegos.tejo.tiros', '9');
+      ['parques.ayuda2', 'domino.ayuda3'].forEach(k => localStorage.setItem('juegos.' + k, '1')); localStorage.setItem('juegos.tejo.tiros', '9');
       if (s) localStorage.setItem('juegos.stats', JSON.stringify(s));
     }, stats || null);
     await p.goto(BASE + '?captura=1&dpr=3' + q, { waitUntil: 'load', timeout: 300000 });
@@ -115,28 +115,63 @@ const BILLAR_GIRO = +(process.env.GIRO || 0.04), BILLAR_MINI = (process.env.MINI
 
   /* ---------- menú ---------- */
   if (hacer('menu')) {
-    const p = await abrir('', { tejo: { g: 12, p: 5 }, billar: { g: 8, p: 3 }, parques: { g: 4, p: 2 }, domino: { g: 6, p: 4 } });
+    const p = await abrir('', { tejo: { g: 12, p: 5 }, bolirana: { g: 9, p: 3 }, bolo: { g: 7, p: 2 }, billar: { g: 8, p: 3 }, parques: { g: 4, p: 2 }, domino: { g: 6, p: 4 } });
     await js(p, () => OJ.avanzar(3));
     await shot(p, 'telefono-1-menu.png');
     await p.close();
   }
 
+  /* ---------- bolirana ---------- */
+  if (hacer('bolirana')) {
+    // ¡Rana! la bola entra por la boca: cámara cerca, chispas y el letrero grande
+    let p = await abrir('&juego=bolirana&modo=ia&dif=1&meta=1000');
+    await js(p, () => { OJ.avanzar(1); const g = OJ.juego; g.st.pts = [240, 185]; g.probar(0); for (let i = 0; i < 400 && g.st.fase === 'vuelo'; i++) g.update(1 / 60); OJ.avanzar(0.75); OJ.pausado = true; });
+    await wait(550);
+    await js(p, () => {
+      document.querySelector('.bol-hud [data-r="s0"]').textContent = '340'; document.querySelector('.bol-hud [data-r="s1"]').textContent = '185';
+      const e = document.getElementById('gran'); e.style.transition = 'none'; e.style.opacity = 1; e.style.transform = 'none';
+    });
+    await shot(p, 'telefono-2-bolirana-rana.png');
+    await p.close();
+    // deslizando la bola hacia la rana con efecto: la bola sigue el dedo y la guía dorada muestra la curva
+    p = await abrir('&juego=bolirana&modo=ia&dif=1&meta=1000');
+    await js(p, () => {
+      OJ.avanzar(1); const g = OJ.juego, st = g.st;
+      document.querySelectorAll('.tuto').forEach(e => { e.style.display = 'none'; });
+      st.arr = true; st.sx = 180; st.sy = 590; st.px = 172; st.py = 380; st.camino = [[180, 590], [205, 500], [196, 430], [172, 380]];
+      st.pot = (g.S_RANA - 5.0) / 2.9 * 0.97; st.aim = 0.0; st.ef = -0.5; OJ.avanzar(0.2);
+      ['s0', 's1'].forEach((k, i) => { document.querySelector('.bol-hud [data-r="' + k + '"]').textContent = ['165', '120'][i]; });
+      const d = document.createElement('div'); d.textContent = '👆';
+      Object.assign(d.style, { position: 'fixed', left: '146px', top: '372px', fontSize: '60px', zIndex: 50, filter: 'drop-shadow(0 4px 6px rgba(0,0,0,.5))' });
+      document.body.appendChild(d); OJ.pausado = true;
+    });
+    await shot(p, 'telefono-3-bolirana-efecto-borrador.png');
+    await p.close();
+    fs.rmSync(path.join(OUT, 'telefono-3-bolirana-efecto-borrador.png'), { force: true });      // ahora la captura 3 es del bolo criollo
+  }
+
+  /* ---------- bolo criollo ---------- */
+  if (hacer('bolo')) {
+    // ¡Chuza! los tres palos tumbados por el aire, con el letrero y el palo dorado
+    const p = await abrir('&juego=bolo&modo=ia&dif=1&meta=15');
+    await js(p, () => { localStorage.setItem('juegos.bolo.tiros', '9'); });
+    await js(p, () => { OJ.avanzar(1); const g = OJ.juego, t = g.buscar('aire', 3, 0); g.st.pts = [6, 4]; g.probar(t.modo, t.phi, t.s, t.ef); for (let i = 0; i < 900 && g.st.fase === 'vuelo'; i++) g.update(1 / 60); OJ.avanzar(0.15); OJ.pausado = true; });
+    await wait(550);
+    await js(p, () => {
+      document.querySelectorAll('.tuto').forEach(e => { e.style.display = 'none'; });
+      const e = document.getElementById('gran'); e.style.transition = 'none'; e.style.opacity = 1; e.style.transform = 'none';
+    });
+    await shot(p, 'telefono-3-bolo.png');
+    await p.close();
+  }
+
   /* ---------- tejo ---------- */
   if (hacer('tejo')) {
-    // apuntando: el jugador de espaldas, jalando el dedo hacia abajo para dar fuerza
-    let p = await abrir('&juego=tejo&modo=ia&dif=1&meta=27');
-    await hastaApunta(p);
-    await js(p, () => OJ.avanzar(0.5));
-    await p.mouse.move(180, 430); await p.mouse.down();
-    for (let i = 1; i <= 6; i++) { await p.mouse.move(180 + i * 2, 430 + i * 22); await js(p, () => OJ.avanzar(0.08)); }
-    await js(p, () => { OJ.pausado = true; OJ.avanzar(0.05); });
-    await shot(p, 'telefono-2-tejo-apunta.png');
-    await p.close();
     // ¡Mecha!
-    p = await abrir('&juego=tejo&modo=2j&meta=27');
+    const p = await abrir('&juego=tejo&modo=2j&meta=27');
     await js(p, () => { OJ.avanzar(0.5); OJ.juego.probar(0.225, 0); });
     await explosion(p);
-    await shot(p, 'telefono-3-tejo-mecha.png');
+    await shot(p, 'telefono-4-tejo-mecha.png');
     await p.close();
   }
 
@@ -145,12 +180,7 @@ const BILLAR_GIRO = +(process.env.GIRO || 0.04), BILLAR_MINI = (process.env.MINI
     // bola 8 contra El Profe, visto desde arriba
     let p = await abrir('&juego=billar&modo=bola8&rival=ia&dif=1');
     await vista(p, 'arriba'); await js(p, () => OJ.avanzar(2));
-    await shot(p, 'telefono-4-billar-bola8.png');
-    await p.close();
-    // apuntando detrás del taco, con la línea guía
-    p = await abrir('&juego=billar&modo=bola8&rival=ia&dif=1');
-    await vista(p, 'taco'); await js(p, g => { OJ.juego.st.ang += g; OJ.avanzar(2); }, BILLAR_GIRO);
-    await shot(p, 'telefono-5-billar-guia.png');
+    await shot(p, 'telefono-5-billar-bola8.png');
     await p.close();
   }
 

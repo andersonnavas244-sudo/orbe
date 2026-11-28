@@ -227,6 +227,7 @@
       if (i < 0 || (!enSalida && seguro(i))) return 0;
       const com = rivalesEn(j, i, P);
       com.forEach(([k, f]) => { P[k][f] = -1; v.capturar(k, f, null); });
+      if (com.length && !esIA(j) && OJ.prog) OJ.prog.evento('parques.come', com.length);      // misiones y logros
       if (com.length) {
         const yo = opt.modo === 'ia' && j === 0, aMi = opt.modo === 'ia' && com[0][0] === 0;
         aviso(yo ? '¡Te la comiste!' : aMi ? '¡Te comieron!' : '¡Se la comió!', yo ? 'Mandaste a la cárcel a ' + nombre(com[0][0]) + ' · premio de 20' : nombre(j) + ' mandó a la cárcel a ' + (aMi ? 'tu ficha' : nombre(com[0][0])) + ' · premio de 20', yo ? '#3ee0b0' : '#ff8a8a', 1600); hablar(j, 'bien', 0.6); hablar(com[0][0], 'mal', 0.6); }
@@ -275,7 +276,7 @@
         if (com) { st.disp.push({ d: PREMIO_COME, tipo: 'premio', usado: false }); vis('premio', j, PREMIO_COME); pausa = 1.1; }
         if (op.salir) { OJ.snd.punto(); if (!com) aviso('¡Sale!', 'Una ficha de ' + nombre(j) + ' sale de la cárcel', '#3ee0b0', 1000); pausa = Math.max(pausa, 0.6); }
         if (np === CIELO) {
-          OJ.snd.punto(); OJ.vib(50); pausa = Math.max(pausa, 0.9);
+          OJ.snd.punto(); OJ.vib(50); pausa = Math.max(pausa, 0.9); if (!esIA(j) && OJ.prog) OJ.prog.evento('parques.cielo');
           if (enCielo(j) < 4) { st.disp.push({ d: PREMIO_CIELO, tipo: 'premio', usado: false }); vis('premio', j, PREMIO_CIELO); if (!com) aviso('¡Al cielo!', (opt.modo === 'ia' && j === 0 ? 'Llevas ' : nombre(j) + ' lleva ') + enCielo(j) + ' de 4 · premio de 10', '#ffe14d', 1300); hablar(j, 'bien', 0.4); }
         }
         if (st.abrir && !P[j].some((p, f) => p >= 0 && enBarrera(j, f, P))) st.abrir = false;

@@ -6,17 +6,32 @@ Juegos de Colombia: Tejo y más
 
 ## Descripción breve (máx. 80 caracteres)
 
-Tejo, billar, parqués y dominó en 3D, con amigos o la máquina y sin internet.
+Tejo, bolirana, bolo criollo, billar, parqués y dominó en 3D sin internet.
 
 ## Descripción completa (máx. 4.000 caracteres)
 
-🇨🇴 Los juegos de la tienda del barrio y de la casa de la abuela, ahora en tu celular: tejo, billar, parqués y dominó, en 3D y sin internet.
+🇨🇴 Los juegos de la tienda del barrio y de la casa de la abuela, ahora en tu celular: tejo, bolirana, bolo criollo, billar, parqués y dominó, en 3D y sin internet.
 
 🎯 TEJO 3D
 • Cancha de greda, bocín y mechas de verdad: lanza el tejo y escucha el ¡pum! cuando revienta la mecha.
 • Arrastra el dedo hacia atrás para dar fuerza, apunta y suelta.
 • Mano 1 punto, mecha 3, embocinada 6 y moñona 9, como en la cancha.
 • Partidas a 9, 15 o 27 puntos.
+
+🐸 BOLIRANA 3D (¡NUEVO!)
+• La mesa de la tienda con la rana, el molino que gira, los puentes y sus huecos.
+• Desliza la bola hacia la rana y suéltala; haz una curva con el dedo y la bola sale con efecto.
+• Rana 100, molino 50, puentes 30 y huecos de 5 a 40. Seis bolas por turno.
+• Hueco de la suerte (x3), bola dorada (x2), racha de fuego (x2) y la rana bailarina que vale 150.
+• La rana parpadea, croa y salta con la lengua afuera cuando le embocas.
+
+🎳 BOLO CRIOLLO 3D (¡NUEVO!)
+• La cancha del pueblo: pista de arena, matacheros, tres palos de madera y la bola de aluminio.
+• La fuerza decide: suave va rodando, fuerte va por el aire.
+• Por el aire cuentan todos los palos; rodando, solo los que caen de adelante hacia atrás.
+• Retos del garitero, viento, palo dorado, rondas especiales y ¡chuza! con repetición en cámara lenta.
+• Cuidado con la gallina del garitero: a veces se atraviesa por la pista.
+• Postor, matador, chico a 15 y el garitero que todo lo ve. El que gana se lleva la cabra.
 
 🎱 BILLAR 3D
 • Cuatro juegos en la misma mesa: pool bola 8, bola 9, carambola libre y tres bandas.
@@ -34,7 +49,13 @@ Tejo, billar, parqués y dominó en 3D, con amigos o la máquina y sin internet.
 🔲 DOMINÓ 3D
 • Doble seis, como se juega en Colombia: 1 contra 1 con pozo, parejas 2 contra 2 o todos contra todos.
 • ¡Dominó! o tranca: gana la mano quien sume menos y se lleva los puntos de los rivales.
+• Sin pistas: tú miras las puntas y piensas qué ficha tirar, como en la mesa de verdad.
 • Partidas a 50 o 100 puntos.
+
+🎁 MISIONES, RULETA Y TIENDA DE ESTILOS
+• Misiones nuevas cada día, premio por entrar días seguidos y ruleta de la suerte.
+• Sube de nivel, gana logros y monedas, y estrena más de 70 estilos: bolas de billar Galaxia, Lava, Neón, Oro, Cristal, Carnaval y Mármol; la rana dorada, la esmeralda, la robot o la de lava; camisetas de tejo con diseños propios; fichas de cristal, perla y oro.
+• Desbloquea cada estilo con monedas o viendo videos.
 
 😄 CON AMBIENTE
 • Rivales con su avatar y su nombre, frases rápidas («¡Buena!», «¡Paso!», «¡Dale!») y emojis.
@@ -42,7 +63,7 @@ Tejo, billar, parqués y dominó en 3D, con amigos o la máquina y sin internet.
 • Juega solo contra la máquina, en fácil, normal o difícil, o con amigos en el mismo celular.
 
 📶 SIN INTERNET
-• Los cuatro juegos funcionan sin conexión, en cualquier parte.
+• Los seis juegos funcionan sin conexión, en cualquier parte.
 • No necesitas cuenta ni registrarte.
 
 🏆 MÁS
@@ -53,12 +74,19 @@ Tejo, billar, parqués y dominó en 3D, con amigos o la máquina y sin internet.
 ⭐ PREMIUM
 • Suscripción mensual opcional para quitar todos los anuncios. Se cancela cuando quieras desde Google Play.
 
-¡Mecha, carambola, parqués y dominó! Descarga Juegos de Colombia y juega donde estés.
+¡Mecha, rana, chuza, carambola, parqués y dominó! Descarga Juegos de Colombia y juega donde estés.
+
+## Notas de la versión 1.2 (máx. 500 caracteres)
+
+🎳 ¡Llegaron el Bolo criollo 3D y la Bolirana 3D! En el bolo la fuerza decide si va rodando o por el aire, con retos del garitero, viento, la gallina y ¡chuza!; y la rana con efecto y rana bailarina.
+✨ Más calidad en todos los juegos: texturas al doble de resolución, imagen más nítida y sombras más finas en los celulares que lo aguantan.
+🎯 Tejo con más detalle.
+🎁 Misiones, niveles, ruleta y más de 70 estilos para desbloquear con monedas o videos.
 
 ## Categoría y etiquetas
 
 - Categoría: **Juegos → Juegos de mesa** (o *Casual*)
-- Etiquetas: tejo, billar, pool, carambola, parqués, parchís, dominó, juegos colombianos, juego de mesa, 2 a 4 jugadores, sin internet
+- Etiquetas: tejo, bolirana, rana, bolo criollo, bolos, billar, pool, carambola, parqués, parchís, dominó, juegos colombianos, juego de mesa, 2 a 4 jugadores, sin internet
 
 ## Datos de contacto
 
@@ -84,6 +112,7 @@ Tejo, billar, parqués y dominó en 3D, con amigos o la máquina y sin internet.
 | `publicidad/tienda-1..8.png` | Capturas de pantalla del teléfono (con marco y título) |
 | `capturas/telefono-*.png` | Capturas sin marco (alternativa) |
 | `video/orbe-juegos-90s.mp4` | Video promocional (súbelo a YouTube y pega el enlace en la ficha) |
+| `video/juegos-colombia-tiktok-2m20s.mp4` | Video de 2 min 20 s con los 5 juegos y la bolirana (TikTok, Reels, Shorts y YouTube) |
 | `publicidad/facebook-1.png`, `facebook-2.png` | Anuncios de Facebook e Instagram (textos en `play-store/facebook-anuncios.md`) |
 
 Se regeneran con:
@@ -94,4 +123,5 @@ node play-store/capturas_juegos.js <carpeta node_modules con puppeteer-core>
 python play-store/generar_juegos.py
 python play-store/generar_facebook.py juegos
 python play-store/videos/hacer_videos.py juegos && python play-store/videos/hacer_4k.py juegos
+node play-store/videos/grabar_juegos.js <node_modules con puppeteer-core> && python play-store/videos/hacer_videos.py juegos140
 ```
