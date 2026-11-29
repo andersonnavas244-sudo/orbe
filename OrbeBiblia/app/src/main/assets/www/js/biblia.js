@@ -274,11 +274,34 @@
   function renderBooks(t = store.get('testamento', 'AT')) {
     store.set('testamento', t);
     document.querySelectorAll('#testamento button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.t === t)));
-    $('#books').innerHTML = state.libros.filter(b => b.t === t).map(b => `<button class="book" data-book="${b.c}"><b>${esc(readName(b.c))}</b><small>${b.caps} ${isKJV() ? 'ch.' : 'cap.'}</small></button>`).join('');
+    const read = store.get('leidos', {}), en = isKJV();
+    // los libros agrupados como en las Biblias impresas, cada grupo con su color y el avance de lectura de cada libro
+    const grupos = GRUPOS.filter(g => g.t === t);
+    $('#books').innerHTML = grupos.map(g => {
+      const libros = state.libros.filter(b => g.c.includes(b.c));
+      return `<div class="bk-grupo" style="--gc:${g.col}"><h4><i></i>${esc(en ? g.en : g.n)}<small>${libros.length} ${en ? 'books' : libros.length === 1 ? 'libro' : 'libros'}</small></h4><div class="books">` + libros.map(b => {
+        let n = 0; for (let i = 1; i <= b.caps; i++) if (read[`${b.c}.${i}`]) n++;
+        const pct = Math.round(n / b.caps * 100);
+        return `<button class="book${pct === 100 ? ' full' : ''}" data-book="${b.c}"><b>${esc(readName(b.c))}</b><small>${pct === 100 ? (en ? 'Read ✓' : 'Leído ✓') : n ? `${n} de ${b.caps}` : `${b.caps} ${en ? 'ch.' : 'cap.'}`}</small>${n ? `<span class="bk-bar"><i style="width:${pct}%"></i></span>` : ''}</button>`;
+      }).join('') + '</div></div>';
+    }).join('');
   }
+  const GRUPOS = [
+    { t: 'AT', n: 'La Ley', en: 'The Law', col: '#f5c26b', c: ['GEN', 'EXO', 'LEV', 'NUM', 'DEU'] },
+    { t: 'AT', n: 'Historia', en: 'History', col: '#ff9f43', c: ['JOS', 'JDG', 'RUT', '1SA', '2SA', '1KI', '2KI', '1CH', '2CH', 'EZR', 'NEH', 'EST'] },
+    { t: 'AT', n: 'Poesía y sabiduría', en: 'Poetry and Wisdom', col: '#2fd27a', c: ['JOB', 'PSA', 'PRO', 'ECC', 'SOL'] },
+    { t: 'AT', n: 'Profetas mayores', en: 'Major Prophets', col: '#6fb8ff', c: ['ISA', 'JER', 'LAM', 'EZE', 'DAN'] },
+    { t: 'AT', n: 'Profetas menores', en: 'Minor Prophets', col: '#b48cff', c: ['HOS', 'JOE', 'AMO', 'OBA', 'JON', 'MIC', 'NAH', 'HAB', 'ZEP', 'HAG', 'ZEC', 'MAL'] },
+    { t: 'NT', n: 'Evangelios', en: 'Gospels', col: '#f5c26b', c: ['MAT', 'MAR', 'LUK', 'JOH'] },
+    { t: 'NT', n: 'Historia de la iglesia', en: 'Church History', col: '#ff9f43', c: ['ACT'] },
+    { t: 'NT', n: 'Cartas de Pablo', en: 'Letters of Paul', col: '#2fd27a', c: ['ROM', '1CO', '2CO', 'GAL', 'EPH', 'PHI', 'COL', '1TH', '2TH', '1TI', '2TI', 'TIT', 'PHM'] },
+    { t: 'NT', n: 'Cartas generales', en: 'General Letters', col: '#6fb8ff', c: ['HEB', 'JAM', '1PE', '2PE', '1JO', '2JO', '3JO', 'JUD'] },
+    { t: 'NT', n: 'Profecía', en: 'Prophecy', col: '#b48cff', c: ['REV'] }
+  ];
   function pickChapter(code) {
     const b = state.byCode[code]; const read = store.get('leidos', {});
-    openSheet(readName(code), `${b.caps} capítulos · elige uno`, `<div class="caps">${Array.from({ length: b.caps }, (_, i) =>
+    let n = 0; for (let i = 1; i <= b.caps; i++) if (read[`${code}.${i}`]) n++;
+    openSheet(readName(code), n ? `${n} de ${b.caps} capítulos leídos · elige uno` : `${b.caps} capítulos · elige uno`, `<div class="caps">${Array.from({ length: b.caps }, (_, i) =>
       `<button data-open="${code}.${i + 1}" class="${read[`${code}.${i + 1}`] ? 'done' : ''}">${i + 1}</button>`).join('')}</div>`);
   }
   let chapterTurns = 0;
@@ -303,13 +326,31 @@
       const nt = notas[k] ? `<div class="nota-v" data-nota="${k}">${svg('note')}<span>${esc(notas[k].t)}</span></div>` : '';
       if (i === 0 && t) return `<p class="${cls}" data-v="1"><span class="cap">${esc(t[0])}</span>${esc(t.slice(1))}</p>${nt}`;
       return `<p class="${cls}" data-v="${i + 1}"><sup>${i + 1}</sup>${esc(t)}</p>${nt}`;
-    }).join('');
-    body.scrollTop = 0;
+    }).join('') + finCapitulo(code, c);
+    body.scrollTop = 0; paintIcons(body); progresoLectura();
     if (v) { const el = body.querySelector(`[data-v="${v}"]`); if (el) { el.scrollIntoView({ block: 'center' }); el.classList.add('flash'); } }
     store.set('ultimo', { code, c });
     const read = store.get('leidos', {}); read[`${code}.${c}`] = Date.now(); store.set('leidos', read);
     // una pausa publicitaria cada 6 capítulos (la app limita a 2 cada 40 minutos)
     if (++chapterTurns % 6 === 0 && NATIVE && !state.premium) N.adBreak();
+  }
+  // al terminar el capítulo: tarjeta con lo que viene y el avance del libro
+  function finCapitulo(code, c) {
+    const b = state.byCode[code], i = state.libros.findIndex(x => x.c === code), en = isKJV();
+    const sig = c < b.caps ? [code, c + 1] : state.libros[i + 1] ? [state.libros[i + 1].c, 1] : null;
+    const read = store.get('leidos', {}); read[`${code}.${c}`] = 1;
+    let n = 0; for (let k = 1; k <= b.caps; k++) if (read[`${code}.${k}`]) n++;
+    const pct = Math.round(n / b.caps * 100);
+    return `<div class="r-fin"><span class="r-fin-orn">✦</span><b>${en ? 'Chapter finished' : 'Capítulo terminado'}</b>
+      <small>${esc(readName(code))}: ${en ? `${n} of ${b.caps} chapters read` : `llevas ${n} de ${b.caps} capítulos`}</small>
+      <span class="bk-bar"><i style="width:${pct}%"></i></span>
+      ${sig ? `<button class="btn gold block" data-act="r-next">${en ? 'Next' : 'Seguir con'} ${esc(readName(sig[0]))} ${sig[1]}<i data-ico="next"></i></button>` : `<p>${en ? 'You reached the end of the Bible.' : '¡Llegaste al final de la Biblia!'}</p>`}</div>`;
+  }
+  // barra fina dorada arriba del lector: cuánto falta del capítulo
+  function progresoLectura() {
+    const body = $('#r-body'), bar = $('#r-prog i'); if (!body || !bar) return;
+    const max = body.scrollHeight - body.clientHeight;
+    bar.style.width = (max > 0 ? Math.min(100, body.scrollTop / max * 100) : 100) + '%';
   }
   function closeReader() {
     stopSpeak();
@@ -457,19 +498,46 @@
   // =====================================================================
   var allLoaded = null;
   const loadAll = () => allLoaded || (allLoaded = Promise.all(state.libros.map(b => loadBook(b.c).then(d => [b.c, d]))));
-  async function search(q) {
+  /*
+   * Búsqueda: primero los versículos donde está la palabra completa («amor», «amores», «amoroso»), después los que
+   * solo la contienen dentro de otra palabra («Amorrheo»). Se puede filtrar por testamento y se marcan todas las coincidencias.
+   */
+  let ultimaBusqueda = { q: '', t: 'todo' };
+  const LETRA = /[a-z0-9ñ]/;
+  async function search(q, filtro = 'todo') {
     q = q.trim(); if (q.length < 2) return;
+    ultimaBusqueda = { q, t: filtro };
     $('#sq').value = q; $('#s-hint').hidden = true;
     $('#s-res').innerHTML = '<div class="spinner"></div>';
     const all = await loadAll();
-    const fq = fold(q), out = [];
-    let total = 0;
-    for (const [code, chs] of all) chs.forEach((vs, ci) => vs.forEach((t, vi) => {
-      if (fold(t).includes(fq)) { total++; if (out.length < 300) out.push([code, ci + 1, vi + 1, t]); }
-    }));
-    const mark = t => { const f = fold(t), i = f.indexOf(fq); return i < 0 ? esc(t) : esc(t.slice(0, i)) + '<mark>' + esc(t.slice(i, i + q.length)) + '</mark>' + esc(t.slice(i + q.length)); };
-    $('#s-res').innerHTML = (total ? `<p class="hint">${total.toLocaleString('es')} versículos${total > 300 ? ' (se muestran los primeros 300)' : ''}</p>` : '<div class="empty">No se encontró. Prueba con otra palabra.</div>')
-      + out.map(([code, c, v, t]) => `<button class="res" data-open="${code}.${c}.${v}"><cite>${esc(readName(code))} ${c}:${v}</cite><p>${mark(t)}</p></button>`).join('');
+    // tres niveles: la palabra exacta («amor»), palabras que empiezan así («amores», «amoroso») y el resto («Amorrheo» queda al final)
+    const fq = fold(q), niveles = [[], [], []], cuenta = { todo: 0, AT: 0, NT: 0 };
+    for (const [code, chs] of all) {
+      const tb = state.byCode[code].t;
+      chs.forEach((vs, ci) => vs.forEach((t, vi) => {
+        const f = fold(t); let i = f.indexOf(fq); if (i < 0) return;
+        cuenta.todo++; cuenta[tb]++;
+        if (filtro !== 'todo' && tb !== filtro) return;
+        let mejor = 2;
+        while (i >= 0 && mejor > 0) {
+          const ini = i === 0 || !LETRA.test(f[i - 1]), fin = i + fq.length >= f.length || !LETRA.test(f[i + fq.length]);
+          if (ini) mejor = Math.min(mejor, fin ? 0 : 1);
+          i = f.indexOf(fq, i + 1);
+        }
+        niveles[mejor].push([code, ci + 1, vi + 1, t]);
+      }));
+    }
+    const enteras = niveles[0], partes = niveles[1].concat(niveles[2]);
+    const lista = enteras.concat(partes), total = lista.length, MAX = 300;
+    const mark = t => {      // marca todas las coincidencias (la versión sin tildes tiene el mismo largo que la original)
+      const f = fold(t); let s = '', p = 0, i = f.indexOf(fq);
+      while (i >= 0) { s += esc(t.slice(p, i)) + '<mark>' + esc(t.slice(i, i + fq.length)) + '</mark>'; p = i + fq.length; i = f.indexOf(fq, p); }
+      return s + esc(t.slice(p));
+    };
+    const chip = (k, n) => `<button class="chip s-f${filtro === k ? ' on' : ''}" data-sf="${k}">${n} <b>${cuenta[k].toLocaleString('es')}</b></button>`;
+    $('#s-res').innerHTML = (cuenta.todo ? `<div class="s-filtros">${chip('todo', 'Toda la Biblia')}${chip('AT', 'Antiguo')}${chip('NT', 'Nuevo')}</div>
+      <p class="hint">${total.toLocaleString('es')} versículos${enteras.length && partes.length ? ` · ${enteras.length.toLocaleString('es')} con la palabra exacta primero` : ''}${total > MAX ? ` · se muestran ${MAX}` : ''}</p>` : '<div class="empty">No se encontró. Prueba con otra palabra.</div>')
+      + lista.slice(0, MAX).map(([code, c, v, t]) => `<button class="res" data-open="${code}.${c}.${v}"><cite>${esc(readName(code))} ${c}:${v}</cite><p>${mark(t)}</p></button>`).join('');
   }
 
   // =====================================================================
@@ -570,6 +638,7 @@
       const go = t.closest('[data-tab-go]'); if (go) { selectTab(go.dataset.tabGo); return; }
       const op = t.closest('[data-open]'); if (op && op.dataset.open) { openRef(op.dataset.open); return; }
       const bk = t.closest('[data-book]'); if (bk) { pickChapter(bk.dataset.book); return; }
+      const sf = t.closest('[data-sf]'); if (sf) { search(ultimaBusqueda.q, sf.dataset.sf); return; }
       const tm = t.closest('[data-tema]'); if (tm) { openTema(tm.dataset.tema); return; }
       const or = t.closest('[data-ora]'); if (or) { openOracion(+or.dataset.ora); return; }
       const ts = t.closest('#testamento [data-t]'); if (ts) { renderBooks(ts.dataset.t); return; }
@@ -677,6 +746,7 @@
       const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; sx = null;
       if (Math.abs(dx) > 90 && Math.abs(dx) > Math.abs(dy) * 2) stepChapter(dx < 0 ? 1 : -1);
     }, { passive: true });
+    $('#r-body').addEventListener('scroll', () => requestAnimationFrame(progresoLectura), { passive: true });
   }
   function toggleMusic(force) {
     const a = $('#musica'), on = force != null ? force : a.paused;

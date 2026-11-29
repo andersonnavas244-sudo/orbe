@@ -361,3 +361,70 @@ body.fiesta-semanasanta #fiesta-glow { opacity: 1; background: radial-gradient(c
 .nota-v svg { width: 16px; height: 16px; flex: none; margin-top: 2px; }
 #reader.sepia .nota-v, #reader.claro .nota-v { color: #1f4a7a; background: rgba(31, 74, 122, .08); }
 .nota-area { width: 100%; background: rgba(255, 255, 255, .06); color: var(--text); border: 1px solid var(--line); border-radius: 14px; padding: 12px; font: 16px/1.5 var(--serif); margin-bottom: 10px; resize: vertical; }
+
+/* ---------- Calidad 1.2: libros por grupos, lector con avance, búsqueda con filtros ---------- */
+/* Libros agrupados como en una Biblia impresa, cada grupo con su color */
+#books { display: block; }
+.bk-grupo { margin: 0 0 18px; }
+.bk-grupo h4 { display: flex; align-items: center; gap: 8px; margin: 4px 4px 9px; font: 600 13px var(--display); letter-spacing: 1.2px; text-transform: uppercase; color: var(--gc); }
+.bk-grupo h4 i { width: 4px; height: 16px; border-radius: 2px; background: var(--gc); box-shadow: 0 0 10px var(--gc); }
+.bk-grupo h4 small { margin-left: auto; font: 500 11.5px 'Inter', sans-serif; letter-spacing: 0; text-transform: none; color: var(--muted); }
+.book { position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 62px; padding: 11px 6px 12px;
+  background: linear-gradient(160deg, rgba(255, 255, 255, .055), rgba(255, 255, 255, .015)), var(--glass); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06); transition: transform .12s; }
+.book::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 0 3px 3px 0; background: var(--gc); opacity: .75; }
+.book:active { transform: scale(.96); }
+.book b { line-height: 1.2; }
+.book.full { border-color: color-mix(in srgb, var(--gc) 55%, transparent); background: linear-gradient(160deg, color-mix(in srgb, var(--gc) 18%, transparent), rgba(255, 255, 255, .02)), var(--glass); }
+.book.full small { color: var(--gc); font-weight: 600; }
+.bk-bar { display: block; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, .1); overflow: hidden; }
+.book .bk-bar { position: absolute; left: 10px; right: 10px; bottom: 5px; height: 3px; }
+.bk-bar i { display: block; height: 100%; border-radius: 2px; background: linear-gradient(90deg, var(--gold2), var(--amber)); }
+.book .bk-bar i { background: var(--gc); }
+.caps button { transition: transform .12s; }
+.caps button.done { background: rgba(245, 194, 107, .12); }
+
+/* Lector: texto más cómodo, barra de avance y tarjeta al final del capítulo */
+.r-prog { height: 3px; background: rgba(255, 255, 255, .06); flex: none; }
+.r-prog i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--gold2), var(--amber)); box-shadow: 0 0 8px rgba(245, 194, 107, .6); transition: width .12s linear; }
+#reader.sepia .r-prog, #reader.claro .r-prog { background: rgba(0, 0, 0, .07); }
+.r-body > * { max-width: 680px; margin-left: auto; margin-right: auto; }
+.r-body p.v { hyphens: auto; -webkit-hyphens: auto; text-wrap: pretty; letter-spacing: .005em; }
+.r-body h2 { text-align: center; font-size: 28px; letter-spacing: .3px; margin-top: 10px; }
+.r-body .orn { margin-bottom: 18px; }
+.r-fin { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; margin: 34px auto 10px; padding: 22px 18px 18px; border-radius: 24px;
+  font-family: 'Inter', sans-serif; background: linear-gradient(160deg, rgba(245, 194, 107, .14), rgba(255, 255, 255, .03)); border: 1px solid rgba(245, 194, 107, .3); }
+.r-fin-orn { color: var(--gold); font-size: 22px; line-height: 1; }
+.r-fin b { font: 700 18px var(--display); }
+.r-fin small { color: var(--muted); font-size: 13px; }
+.r-fin .bk-bar { width: 70%; margin: 6px 0 12px; }
+.r-fin .btn { font-size: 15px; }
+.r-fin p { margin: 4px 0 0; color: var(--gold); font-weight: 600; }
+#reader.sepia .r-fin, #reader.claro .r-fin { background: rgba(168, 116, 26, .08); border-color: rgba(168, 116, 26, .3); }
+#reader.sepia .r-fin small, #reader.claro .r-fin small { color: #7a6a52; }
+#reader.sepia .r-fin .btn.gold, #reader.claro .r-fin .btn.gold { background: linear-gradient(135deg, var(--gold2), var(--gold)); color: #1b1405; }
+#reader.sepia .r-sel, #reader.claro .r-sel { background: rgba(255, 252, 245, .97); border-color: rgba(0, 0, 0, .1); color: #2a2216; }
+#reader.sepia .r-acts button, #reader.claro .r-acts button { background: rgba(0, 0, 0, .05); }
+#reader.sepia .v.sel, #reader.claro .v.sel { background: rgba(31, 100, 180, .12); }
+
+/* Búsqueda: filtros por testamento */
+.s-filtros { display: flex; gap: 6px; overflow-x: auto; margin: 12px 0 2px; scrollbar-width: none; }
+.s-filtros::-webkit-scrollbar { display: none; }
+.s-f { flex: none; display: inline-flex; gap: 6px; align-items: center; }
+.s-f b { font-weight: 600; color: var(--muted); font-size: 12px; }
+.s-f.on { background: linear-gradient(135deg, var(--gold2), var(--gold)); color: #1b1405; border-color: transparent; }
+.s-f.on b { color: #5a4310; }
+.res { transition: transform .12s; }
+.res:active { transform: scale(.985); }
+.res mark { background: rgba(245, 194, 107, .3); color: #fff4d6; box-shadow: 0 0 0 1px rgba(245, 194, 107, .25); }
+
+/* Planes: el texto ya no se mete debajo del ícono */
+.plan { padding-right: 66px; }
+.plan .em { top: 50%; transform: translateY(-50%); width: 46px; height: 46px; display: grid; place-items: center; font-size: 26px; border-radius: 15px;
+  background: linear-gradient(135deg, rgba(245, 194, 107, .25), rgba(255, 159, 67, .1)); border: 1px solid rgba(245, 194, 107, .3); }
+.plan:has(.today) { padding-right: 16px; }
+.plan:has(.today) .em { top: 14px; transform: none; }
+.plan:has(.today) h4, .plan:has(.today) > p:first-of-type { padding-right: 56px; }
+.res mark { padding: 0; border-radius: 2px; }
+/* Tarjeta de lugares: el título queda encima del brillo del planeta */
+.lugares-card > :not(.lc-glow) { position: relative; z-index: 1; }
+.lugares-card b { text-shadow: 0 2px 10px rgba(0, 0, 0, .7); }
