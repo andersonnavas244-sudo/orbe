@@ -84,7 +84,7 @@ Texto bíblico: Santa Biblia Reina-Valera 1909 (dominio público).
 
 ## Datos de contacto
 
-- Correo: **lauandertechnologies@gmail.com**
+- Correo: **andersonnavas244@gmail.com**
 - Política de privacidad: `https://github.com/andersonnavas244-sudo/orbe/blob/main/politicas/privacidad-orbe-biblia.md`
 
 ## Respuestas para los formularios de Play Console

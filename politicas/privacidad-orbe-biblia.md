@@ -59,4 +59,4 @@ Imagen de Jesús: creada para Orbe Biblia con inteligencia artificial. Texturas 
 
 ## 11. Contacto
 
-**lauandertechnologies@gmail.com**
+**andersonnavas244@gmail.com**
