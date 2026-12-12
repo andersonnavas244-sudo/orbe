@@ -242,6 +242,7 @@
         master = ac.createGain(); master.gain.value = 0.9; master.connect(ac.destination);
         ruidoBuf = ac.createBuffer(1, ac.sampleRate * 1.5, ac.sampleRate);
         const d = ruidoBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+        setTimeout(() => OJ.precargarSonidos && OJ.precargarSonidos(), 0);      // las grabaciones cargan apenas hay sonido
       } catch (e) { ac = null; return null; }
     }
     if (ac.state === 'suspended') ac.resume();
@@ -287,6 +288,39 @@
     uy() { ruido(.7, .22, 520, 1.6, 'bandpass', 300); tono(320, 230, .55, .05, 'sine'); },
     come() { tono(300, 90, .25, .4, 'sawtooth'); ruido(.2, .3, 900, 1, 'lowpass'); }
   };
+  /*
+   * Sonidos grabados: si existe una grabación para el sonido (lista en OJ.SONIDOS, js/sonidos.js, archivos en audio/),
+   * se toca una al azar con un poquito de variación de tono; si no ha cargado o no existe, suena el sintetizado de arriba.
+   * Los argumentos de cada sonido (fuerza del golpe, k) suben o bajan el volumen.
+   */
+  const bufs = {}, cargando = {};
+  function cargarAudio(arch) {
+    if (bufs[arch] || cargando[arch]) return;
+    const a = OJ.audio(); if (!a) return;
+    cargando[arch] = true;
+    const x = new XMLHttpRequest(); x.open('GET', 'audio/' + arch); x.responseType = 'arraybuffer';
+    x.onload = () => { if (x.response && (x.status === 200 || x.status === 0)) a.decodeAudioData(x.response, b => { bufs[arch] = b; }, () => {}); };
+    x.send();
+  }
+  OJ.precargarSonidos = function () { const L = OJ.SONIDOS || {}; for (const k in L) L[k].a.forEach(cargarAudio); };
+  function grabado(nombre, fuerza) {
+    const s = OJ.SONIDOS && OJ.SONIDOS[nombre]; if (!s) return false;
+    const a = OJ.audio(); if (!a) return true;          // sin sonido: no hace falta el sintetizado
+    const listos = s.a.filter(f => bufs[f]);
+    if (!listos.length) { s.a.forEach(cargarAudio); return false; }
+    const src = a.createBufferSource(), g = a.createGain();
+    src.buffer = bufs[listos[Math.floor(Math.random() * listos.length)]];
+    src.playbackRate.value = 1 + (Math.random() - .5) * (s.var == null ? .08 : s.var);
+    g.gain.value = (s.vol || 1) * (fuerza == null ? 1 : fuerza);
+    src.connect(g); g.connect(master); src.start(); return true;
+  }
+  const FUERZA = { bola: v => OJ.clamp(v / 3, .08, 1), banda: v => OJ.clamp(v / 3, .1, 1), taco: v => OJ.clamp(v, .25, 1), gallina: k => k == null ? 1 : k, publico: k => k == null ? 1 : k };
+  for (const k in OJ.snd) {
+    const sinte = OJ.snd[k];
+    OJ.snd[k] = function (x) { if (!grabado(k, FUERZA[k] && x != null ? FUERZA[k](x) : null)) sinte.apply(this, arguments); };
+  }
+  /* sonidos que solo existen grabados (si no hay grabación, no suenan) */
+  ['ambiente', 'aplauso', 'camuro', 'moneda', 'argolla', 'carta', 'baraja', 'swoosh', 'canica'].forEach(k => { if (!OJ.snd[k]) OJ.snd[k] = x => { grabado(k, x); }; });
   OJ.vib = function (ms) {
     if (!OJ.cfg.vibrar) return;
     try { if (OJ.N && OJ.N.vibrate) OJ.N.vibrate(ms); else if (navigator.vibrate) navigator.vibrate(ms); } catch (e) { /* */ }
