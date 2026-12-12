@@ -298,6 +298,137 @@
   }
 
 
+  /* ---------- pintura gastada sobre tablas de verdad ----------
+     gastar(textura, material, { w, h, tile, rot, gasto, bordes, madera }, vivas): toma un lienzo ya pintado (colores, letreros) y, cuando
+     llega la foto de tablas pintadas, lo vuelve esmalte sobre tablas: la veta y las juntas se marcan debajo de la pintura, la pintura se
+     pela donde la foto tiene madera a la vista (y más en los cantos) y con lo mismo se arma el mapa de relieve (la pintura queda un pelo
+     más alta que la madera pelada). w × h = lo que mide la cara en metros; tile = cuántos metros cubre la foto. Si la foto no llega,
+     queda la pintura lisa de siempre. */
+  const imgs = {};
+  function foto(nombre, cb) {
+    let e = imgs[nombre];
+    if (!e) { e = imgs[nombre] = { im: new Image(), ok: false, cbs: [] }; e.im.onload = () => { e.ok = true; const l = e.cbs; e.cbs = []; l.forEach(f => f(e.im)); }; e.im.onerror = () => { e.cbs = []; }; e.im.src = 'img/tex/' + nombre + '_diff.jpg'; }
+    if (e.ok) setTimeout(() => cb(e.im), 0); else e.cbs.push(cb);
+  }
+  function normalDe(alt, W, H, F) {      // mapa de relieve (normales) a partir de un mapa de alturas
+    const c = document.createElement('canvas'); c.width = W; c.height = H;
+    const g = c.getContext('2d'), id = g.createImageData(W, H), d = id.data;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const hx = alt[y * W + (x + 1) % W] - alt[y * W + (x - 1 + W) % W], hy = alt[((y + 1) % H) * W + x] - alt[((y - 1 + H) % H) * W + x];
+      const nx = -hx * F, ny = hy * F, l = 1 / Math.hypot(nx, ny, 1), k = (y * W + x) * 4;
+      d[k] = (nx * l * 0.5 + 0.5) * 255; d[k + 1] = (ny * l * 0.5 + 0.5) * 255; d[k + 2] = (l * 0.5 + 0.5) * 255; d[k + 3] = 255;
+    }
+    g.putImageData(id, 0, 0);
+    const t = new THREE.CanvasTexture(c); t.anisotropy = OJ.aniso || 4; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+  }
+  function gastar(t, mat, o, vivas) {
+    const c = t.image, W = c.width, H = c.height, g = c.getContext('2d'), base = g.getImageData(0, 0, W, H);
+    foto(o.foto || 'blue_painted_planks', im => {
+      if (vivas.muerto) return;
+      const tmp = document.createElement('canvas'); tmp.width = W; tmp.height = H; const q = tmp.getContext('2d');
+      const wM = o.w || 1, hM = o.h || 1, tile = o.tile || 0.9;
+      if (o.rot) {      // tablas a lo largo (la foto tiene las tablas acostadas)
+        q.setTransform(0, 1, -1, 0, W, 0); const a = H * tile / hM, b = W * tile / wM;
+        for (let x = 0; x < H; x += a) for (let y = 0; y < W; y += b) q.drawImage(im, x, y, a + 1, b + 1);
+      } else { const a = W * tile / wM, b = H * tile / hM; for (let x = 0; x < W; x += a) for (let y = 0; y < H; y += b) q.drawImage(im, x, y, a + 1, b + 1); }
+      let F; try { F = q.getImageData(0, 0, W, H).data; } catch (e) { return; }      // lienzo bloqueado: queda la pintura lisa
+      const P = base.data, out = g.createImageData(W, H), D = out.data, alt = new Float32Array(W * H);
+      const ga = o.gasto == null ? 0.5 : o.gasto, bo = (o.bordes == null ? 0.05 : o.bordes) * Math.min(W, H), md = o.madera || [0.95, 0.8, 0.62];
+      for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i++) {
+        const k = i * 4, r = F[k] / 255, gg = F[k + 1] / 255, b = F[k + 2] / 255, lum = (r + gg + b) / 3;
+        const borde = bo > 0 ? Math.max(0, 1 - Math.min(x, W - 1 - x, y, H - 1 - y) / bo) : 0;
+        const a0 = -0.015 - 0.04 * ga - 0.06 * borde * borde, u = Math.min(1, Math.max(0, (r - b - a0) / 0.045)), m = u * u * (3 - 2 * u);
+        const sh = Math.min(1.12, Math.max(0.5, 0.78 + (lum - 0.39) * 1.15));
+        D[k] = P[k] * sh * (1 - m) + F[k] * md[0] * m; D[k + 1] = P[k + 1] * sh * (1 - m) + F[k + 1] * md[1] * m; D[k + 2] = P[k + 2] * sh * (1 - m) + F[k + 2] * md[2] * m; D[k + 3] = 255;
+        alt[i] = lum * 1.4 + (1 - m) * 0.35;
+      }
+      g.putImageData(out, 0, 0); t.needsUpdate = true;
+      const nt = normalDe(alt, W, H, o.relieve || 2.2); vivas.push(nt);
+      mat.normalMap = nt; mat.normalScale.set(1, 1); mat.needsUpdate = true;
+    });
+  }
+  /* ---------- ladrillo tolete a la vista, a escala ----------
+     Hilada de 7,5 cm (ladrillo de 6,5 cm + 1 cm de pega) y ladrillos de 24,5 cm en trabe. El lienzo cubre 1,02 × 0,975 m y se repite;
+     cada ladrillo tiene su tono, sus poros y sus despiques, y la pega va hundida en el mapa de relieve. pintura = color si está pintado. */
+  const LAD_W = 1.02, LAD_H = 0.975;
+  function ladrillo(sem, pintura) {
+    const W = OJ.HD ? 1024 : 512, H = W, FILAS = 13, POR = 4, fy = 1024 / FILAS, fx = 1024 / POR, pega = 9;      // se dibuja en 1024 y se escala (gama baja: 512)
+    const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+    const a = document.createElement('canvas'); a.width = W; a.height = H; const ga = a.getContext('2d');
+    g.fillStyle = pintura || '#8f877c'; g.fillRect(0, 0, W, H); ga.fillStyle = '#262626'; ga.fillRect(0, 0, W, H); g.scale(W / 1024, H / 1024); ga.scale(W / 1024, H / 1024);
+    const caja = (q, x0, y0, w, h, rr) => { q.beginPath(); q.moveTo(x0 + rr, y0); q.arcTo(x0 + w, y0, x0 + w, y0 + h, rr); q.arcTo(x0 + w, y0 + h, x0, y0 + h, rr); q.arcTo(x0, y0 + h, x0, y0, rr); q.arcTo(x0, y0, x0 + w, y0, rr); q.fill(); };
+    for (let f = 0; f < FILAS; f++) for (let k = -1; k <= POR; k++) {
+      // cada ladrillo con su propio azar (el mismo en las dos puntas del lienzo: al repetirse no se nota la costura)
+      let z = ((f * 31 + ((k + POR) % POR) * 7 + (sem || 7) * 13) % 2147483646) + 1; const rb = () => (z = z * 16807 % 2147483647) / 2147483647; for (let i = 0; i < 3; i++) rb();
+      const x0 = k * fx + (f % 2 ? fx / 2 : 0) + pega / 2 + (rb() - 0.5) * 3, y0 = f * fy + pega / 2 + (rb() - 0.5) * 2, w = fx - pega + (rb() - 0.5) * 4, h = fy - pega + (rb() - 0.5) * 2, rr = 3 + rb() * 3;
+      if (!pintura) {      // cara del ladrillo: su tono, quemado disparejo y alguna mancha de cal
+        g.fillStyle = 'hsl(' + (11 + rb() * 13).toFixed(1) + ',' + (48 + rb() * 18).toFixed(0) + '%,' + (30 + rb() * 13).toFixed(0) + '%)'; caja(g, x0, y0, w, h, rr);
+        const gr = g.createLinearGradient(x0, y0, x0 + w, y0 + h); gr.addColorStop(0, 'rgba(60,15,5,' + (rb() * 0.35).toFixed(2) + ')'); gr.addColorStop(0.5, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(255,170,120,' + (rb() * 0.15).toFixed(2) + ')');
+        g.fillStyle = gr; caja(g, x0, y0, w, h, rr);
+        if (rb() < 0.25) { g.fillStyle = 'rgba(225,215,195,' + (0.1 + rb() * 0.2).toFixed(2) + ')'; g.beginPath(); g.ellipse(x0 + rb() * w, y0 + rb() * h, 10 + rb() * 30, 4 + rb() * 10, 0, 0, 6.3); g.fill(); }
+      }
+      ga.fillStyle = '#d0d0d0'; caja(ga, x0, y0, w, h, rr);
+      for (let p = 0; p < 4; p++) if (rb() < 0.35) {      // despiques en las aristas: se ven hundidos
+        const ex = x0 + (rb() < 0.5 ? 0 : w), ey = y0 + rb() * h, rp = 3 + rb() * 7;
+        ga.fillStyle = '#5a5a5a'; ga.beginPath(); ga.arc(ex, ey, rp, 0, 6.3); ga.fill();
+        if (!pintura) { g.fillStyle = 'rgba(70,40,30,.55)'; g.beginPath(); g.arc(ex, ey, rp, 0, 6.3); g.fill(); }
+      }
+    }
+    // poros y granito, en el color y en el relieve
+    g.setTransform(1, 0, 0, 1, 0, 0); ga.setTransform(1, 0, 0, 1, 0, 0);
+    const id = g.getImageData(0, 0, W, H), d = id.data, ia = ga.getImageData(0, 0, W, H).data, alt = new Float32Array(W * H);
+    for (let i = 0, k = 0; i < W * H; i++, k += 4) {
+      const n = (Math.random() - 0.5), pr = Math.random() < 0.012 ? -0.35 : 0, lad = ia[k] / 255;
+      const v = 1 + n * (lad > 0.5 ? 0.16 : 0.3) + pr;
+      d[k] = Math.min(255, d[k] * v); d[k + 1] = Math.min(255, d[k + 1] * v); d[k + 2] = Math.min(255, d[k + 2] * v);
+      alt[i] = lad * 1.2 + n * 0.12 + pr * 0.6;
+    }
+    g.putImageData(id, 0, 0);
+    // la pega es arena con cemento: se suaviza el borde del relieve para que la junta se vea redondeada
+    const blur = new Float32Array(W * H);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { let sum = 0; for (let q = -2; q <= 2; q++) sum += alt[y * W + (x + q + W) % W]; blur[y * W + x] = sum / 5; }
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { let sum = 0; for (let q = -2; q <= 2; q++) sum += blur[((y + q + H) % H) * W + x]; alt[y * W + x] = sum / 5 + (alt[y * W + x] - blur[y * W + x]) * 0.5; }
+    const map = new THREE.CanvasTexture(c); map.encoding = THREE.sRGBEncoding; map.anisotropy = OJ.aniso || 4; map.wrapS = map.wrapT = THREE.RepeatWrapping;
+    return { map, normalMap: normalDe(alt, W, H, 3.2) };
+  }
+  /* Plano de pared con coordenadas en metros para el ladrillo (u = x / LAD_W, v = y / LAD_H) */
+  function paredLadrillo(ancho, y0, y1) {
+    const g = new THREE.PlaneGeometry(ancho, y1 - y0), q = g.attributes.position, u = g.attributes.uv;
+    for (let i = 0; i < q.count; i++) u.setXY(i, (q.getX(i) + ancho / 2) / LAD_W, (q.getY(i) + (y0 + y1) / 2) / LAD_H);
+    return g;
+  }
+  /* ---------- canasta de gaseosa de plástico, con sus botellas (sin marcas) ----------
+     Paredes caladas (lienzo con huecos y alphaTest), bordes redondeados, rayones del uso y 12 botellas de vidrio con tapa. */
+  function canastaGaseosa(color, sem) {
+    const g = new THREE.Group(), W = 0.46, D = 0.32, H = 0.3;
+    let s = sem || 3; const r = () => (s = s * 16807 % 2147483647) / 2147483647;
+    const lado = (w, h) => OJ.tex(256, 192, (q, cw, ch) => {
+      q.fillStyle = color; q.fillRect(0, 0, cw, ch);
+      const gr = q.createLinearGradient(0, 0, 0, ch); gr.addColorStop(0, 'rgba(255,255,255,.18)'); gr.addColorStop(0.1, 'rgba(255,255,255,0)'); gr.addColorStop(0.85, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,.28)'); q.fillStyle = gr; q.fillRect(0, 0, cw, ch);
+      for (let k = 0; k < 160; k++) { q.strokeStyle = 'rgba(255,255,255,' + (r() * 0.25).toFixed(2) + ')'; q.lineWidth = 0.6; const x = r() * cw, y = r() * ch; q.beginPath(); q.moveTo(x, y); q.lineTo(x + (r() - 0.5) * 30, y + (r() - 0.5) * 8); q.stroke(); }
+      for (let k = 0; k < 40; k++) { q.fillStyle = 'rgba(30,20,10,' + (r() * 0.2).toFixed(2) + ')'; q.fillRect(r() * cw, r() * ch, 2 + r() * 10, 1 + r() * 3); }
+      q.globalCompositeOperation = 'destination-out';      // los calados
+      const n = Math.max(2, Math.round(w / 0.075)), cw2 = (cw - 24) / n;
+      for (let i = 0; i < n; i++) for (let j = 0; j < 2; j++) { const x = 12 + i * cw2 + 4, y = 52 + j * 66, ww = cw2 - 8, hh = 54; q.beginPath(); q.moveTo(x + 6, y); q.arcTo(x + ww, y, x + ww, y + hh, 6); q.arcTo(x + ww, y + hh, x, y + hh, 6); q.arcTo(x, y + hh, x, y, 6); q.arcTo(x, y, x + ww, y, 6); q.fill(); }
+      q.beginPath(); q.moveTo(cw / 2 - 40, 14); q.arcTo(cw / 2 + 40, 14, cw / 2 + 40, 38, 10); q.arcTo(cw / 2 + 40, 38, cw / 2 - 40, 38, 10); q.arcTo(cw / 2 - 40, 38, cw / 2 - 40, 14, 10); q.arcTo(cw / 2 - 40, 14, cw / 2 + 40, 14, 10); q.fill();      // la manija
+      q.globalCompositeOperation = 'source-over';
+    });
+    const tl = lado(W, H), tc = lado(D, H);
+    const mL = OJ.std({ map: tl, roughness: 0.48, metalness: 0, alphaTest: 0.5, side: THREE.DoubleSide, envMapIntensity: 0.5 }), mC = mL.clone(); mC.map = tc;
+    [[W, 0, D / 2, 0, mL], [W, 0, -D / 2, Math.PI, mL], [D, W / 2, 0, Math.PI / 2, mC], [D, -W / 2, 0, -Math.PI / 2, mC]].forEach(p => { const m = OJ.mesh(g, new THREE.PlaneGeometry(p[0], H), p[4], OJ.V(p[1], H / 2, p[2])); m.rotation.y = p[3]; });
+    const fondoM = OJ.std({ color: new THREE.Color(color).multiplyScalar(0.55), roughness: 0.6, metalness: 0 });
+    OJ.mesh(g, new THREE.BoxGeometry(W, 0.012, D), fondoM, OJ.V(0, 0.006, 0));
+    [[W + 0.012, 0.022, 0.012, 0, D / 2], [W + 0.012, 0.022, 0.012, 0, -D / 2], [0.012, 0.022, D, W / 2, 0], [0.012, 0.022, D, -W / 2, 0]].forEach(p => OJ.mesh(g, OJ.cajaRedonda(p[0], p[1], p[2], 0.005, 2), fondoM, OJ.V(p[3], H - 0.008, p[4])));      // el borde de arriba, reforzado
+    // botellas: vidrio verde o ámbar, sin etiqueta de marca, con tapa metálica
+    const bot = new THREE.LatheGeometry([[0, 0], [0.029, 0], [0.031, 0.012], [0.031, 0.15], [0.026, 0.18], [0.012, 0.225], [0.011, 0.27], [0.0135, 0.274], [0.0135, 0.282], [0, 0.284]].map(p => new THREE.Vector2(p[0], p[1])), 14);
+    const vid = new THREE.MeshStandardMaterial({ color: r() < 0.5 ? 0x2c5a2a : 0x5a2c0c, roughness: 0.08, metalness: 0, transparent: true, opacity: 0.86, envMapIntensity: 1.6 });
+    const inst = new THREE.InstancedMesh(bot, vid, 12), dm = new THREE.Object3D(); let n = 0;
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) { dm.position.set(-W / 2 + W / 8 + i * W / 4, 0.012, -D / 2 + D / 6 + j * D / 3); dm.rotation.set((r() - 0.5) * 0.06, r() * 6, (r() - 0.5) * 0.06); dm.updateMatrix(); inst.setMatrixAt(n++, dm.matrix); }
+    inst.castShadow = true; g.add(inst);
+    return g;
+  }
+
+
   OJ.Bolirana = function (opt) {
     opt = Object.assign({ modo: 'ia', dif: 1, meta: 1000, demo: false }, opt);
     const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(50, 1, 0.05, 60);
@@ -357,16 +488,17 @@
     });
     const paredPint = mesh(scene, new THREE.PlaneGeometry(12, 4.2, 12, 4), lam({ map: paredT }), V(0, 2.1, -2.2), false); paredPint.receiveShadow = true;
     const ladoM = std({ color: 0xd9caa6, roughness: 0.95, metalness: 0 }), zocM = std({ roughness: 0.95, metalness: 0 });
-    const planoPared = (ancho, y0, y1) => { const LADO = 1.8, g = new THREE.PlaneGeometry(ancho, y1 - y0), q = g.attributes.position, u = g.attributes.uv; for (let i = 0; i < q.count; i++) u.setXY(i, q.getX(i) / LADO, (q.getY(i) + (y0 + y1) / 2) / LADO); return g; };
-    [-6, 6].forEach(x => { const m = mesh(scene, planoPared(8, 0, 4.2), ladoM, V(x * 0.62, 2.1, 1.5), false); m.rotation.y = -Math.sign(x) * Math.PI / 2; m.receiveShadow = true; });
-    /* paredes de verdad: pañete/ladrillo pintado (foto con su relieve): crema arriba y zócalo verde, con la franja tricolor y la greca pintadas
-       encima. Si la foto no está, queda la pared pintada de siempre. */
-    fotoReal([ladoM, zocM], ['white_bricks', 'plastered_wall_02', 'yellow_plaster_02', 'clay_plaster'], { color: [new THREE.Color(0xf4e6c2), new THREE.Color(0x2f9c68)], roughness: 1, normalScale: 1.25, listo() {
+    [-6, 6].forEach(x => { const m = mesh(scene, paredLadrillo(8, 0, 4.2), ladoM, V(x * 0.62, 2.1, 1.5), false); m.rotation.y = -Math.sign(x) * Math.PI / 2; m.receiveShadow = true; });
+    /* ladrillo tolete a la vista y a escala (hiladas de 7,5 cm) arriba y en los lados; el zócalo es el mismo ladrillo pintado de verde */
+    const LAD = ladrillo(5), LADP = ladrillo(9, '#2a8a5e'); extra.push(LAD.map, LAD.normalMap, LADP.map, LADP.normalMap);
+    Object.assign(ladoM, { map: LAD.map, normalMap: LAD.normalMap, roughness: 0.93 }); ladoM.color.set(0xffffff); ladoM.normalScale.set(1.3, 1.3);
+    Object.assign(zocM, { map: LADP.map, normalMap: LADP.normalMap, roughness: 0.5 });
+    [ladoM, zocM].forEach(m => { m.needsUpdate = true; });
+    {
       const ZOC = 1.89, PH = 4.2, PW = 12;
       scene.remove(paredPint); paredPint.geometry.dispose(); paredPint.material.dispose(); paredT.dispose();
-      zocM.roughness = 0.6;
-      mesh(scene, planoPared(PW, ZOC, PH), ladoM, V(0, (ZOC + PH) / 2, -2.2), false).receiveShadow = true;
-      mesh(scene, planoPared(PW, 0, ZOC), zocM, V(0, ZOC / 2, -2.2), false).receiveShadow = true;
+      mesh(scene, paredLadrillo(PW, ZOC, PH), ladoM, V(0, (ZOC + PH) / 2, -2.2), false).receiveShadow = true;
+      mesh(scene, paredLadrillo(PW, 0, ZOC), zocM, V(0, ZOC / 2, -2.2), false).receiveShadow = true;
       const encimaT = tex(1024, 360, (g, w, h) => {
         const r = azar(5);
         g.fillStyle = '#fcd116'; g.fillRect(0, h * .5, w, h * .025); g.fillStyle = '#003893'; g.fillRect(0, h * .525, w, h * .0125); g.fillStyle = '#ce1126'; g.fillRect(0, h * .5375, w, h * .0125);
@@ -380,14 +512,15 @@
         const la = g.createLinearGradient(0, 0, w, 0); la.addColorStop(0, 'rgba(15,9,4,.6)'); la.addColorStop(.3, 'rgba(15,9,4,0)'); la.addColorStop(.7, 'rgba(15,9,4,0)'); la.addColorStop(1, 'rgba(15,9,4,.6)'); g.fillStyle = la; g.fillRect(0, 0, w, h);
       });
       mesh(scene, new THREE.PlaneGeometry(PW, PH), lam({ map: encimaT, transparent: true, depthWrite: false }), V(0, PH / 2, -2.198), false);
-    } }, extra);
+    }
     // letrero luminoso y guirnalda
     const letrero = mesh(scene, new THREE.PlaneGeometry(2.6, 0.61), new THREE.MeshBasicMaterial({ toneMapped: false, map: OJ.signTex('BOLIRANA', '#1b1030', '#ffd34d', '#ffe27a', '800 160px "Baloo 2", sans-serif') }), V(0, 2.75, -2.18), false);
     sprite(scene, 0xffc84a, V(0, 2.75, -2.1), 2.4, 0.22, true);
     OJ.guirnalda(scene, 3.45, -3.6, 3.6, -2.0, 0.4);
     // canastas de gaseosa apiladas y una banca
-    const canastaM = lam({ color: 0xc9302c }), canastaA = lam({ color: 0xf2b705 });
-    [[-2.3, 0.18, -1.7, 0], [-2.3, 0.54, -1.7, 1], [-1.7, 0.18, -1.75, 1], [2.2, 0.18, -1.6, 0]].forEach(c => mesh(scene, OJ.cajaRedonda(0.5, 0.34, 0.36, 0.03, 2), c[3] ? canastaA : canastaM, V(c[0], c[1], c[2])));
+    [[-1.55, 0, -1.75, '#b3201b', 0.1, 3], [-1.55, 0.3, -1.75, '#e0a000', -0.08, 5], [-1.02, 0, -1.8, '#e0a000', 0.2, 7], [1.5, 0, -1.7, '#1746a8', -0.12, 9], [1.48, 0.3, -1.72, '#b3201b', 0.06, 11]].forEach(c => {
+      const k = canastaGaseosa(c[3], c[5]); k.position.set(c[0], c[1], c[2]); k.rotation.y = c[4]; scene.add(k);
+    });
     const banca = std({ color: 0x7a4b2a, roughness: 0.8, metalness: 0 });
     mesh(scene, new THREE.BoxGeometry(1.6, 0.06, 0.36), banca, V(2.4, 0.45, -0.6));
     [-0.7, 0.7].forEach(x => mesh(scene, new THREE.BoxGeometry(0.06, 0.45, 0.3), banca, V(2.4 + x, 0.22, -0.6)));
@@ -397,7 +530,7 @@
     // llevan su propia sombra suave, que se ve igual de bien y no cuesta nada.
     // Bombillo de verdad: una sola luz cálida que cae en cono sobre la mesa, con sombras suaves; el resto de la tienda queda en penumbra.
     scene.add(new THREE.HemisphereLight(0xffe6c4, 0x2a1a0e, 0.42));
-    const foco = new THREE.SpotLight(0xffd9a0, 3.3, 8, 0.86, 0.75, 1.3); foco.position.set(0, 2.45, 0.1); foco.target.position.set(0, MESA_Y, -0.05);
+    const foco = new THREE.SpotLight(0xffc890, 3.0, 8, 0.86, 0.75, 1.3); foco.position.set(0, 2.45, 0.1); foco.target.position.set(0, MESA_Y, -0.05);
     foco.castShadow = true; foco.shadow.mapSize.set(1024, 1024); foco.shadow.camera.near = 0.6; foco.shadow.camera.far = 4; foco.shadow.bias = -0.0012; foco.shadow.normalBias = 0.004; foco.shadow.radius = 3.5;
     scene.add(foco, foco.target);
     const relleno = new THREE.DirectionalLight(0xffd8a8, 0.3); relleno.position.set(-2, 3, 5); scene.add(relleno);
@@ -426,7 +559,12 @@
       g.font = '800 40px "Baloo 2", sans-serif'; g.fillStyle = '#fff3c4'; g.fillText('★ LA RANA 100 ★', w / 2, h * .7);
     }) }); pintados.push(frenteM);
     mesh(scene, new THREE.PlaneGeometry(2 * MX + 0.12, ALTO - 0.16), frenteM, V(0, 0.08 + (ALTO - 0.08) / 2, MZ + 0.061), false);
-    fotoReal(pintados, ['blue_painted_planks', 'green_rough_planks', 'distressed_painted_planks', 'weathered_planks'], { mapas: 'nr', rx: 1, rot: Math.PI / 2, normalScale: 0.9, listo() { pintados.forEach(m => { m.roughness = 0.72; }); } }, extra);
+    /* la pintura de verdad: esmalte sobre tablas (foto), pelado en los cantos, con la veta y las juntas en relieve */
+    const MAD = [0.72, 0.52, 0.36];
+    rojo.roughness = amarillo.roughness = frenteM.roughness = 0.55;
+    gastar(rojo.map, rojo, { w: 1.12, h: 0.7, tile: 0.8, gasto: 0.35, bordes: 0.05, madera: MAD }, extra);
+    gastar(amarillo.map, amarillo, { w: 1.5, h: 0.12, tile: 0.8, gasto: 0.55, bordes: 0.14, madera: MAD }, extra);
+    gastar(frenteM.map, frenteM, { w: 1.12, h: 0.62, tile: 0.8, gasto: 0.3, bordes: 0.05, madera: MAD }, extra);
     [-1, 1].forEach(sx => mesh(scene, OJ.cajaRedonda(0.06, 0.1, 2 * MZ + 0.12, 0.018, 3), amarillo, V(sx * (MX + 0.03), MESA_Y + 0.04, 0)));
     mesh(scene, OJ.cajaRedonda(2 * MX + 0.12, 0.05, 0.06, 0.014, 3), amarillo, V(0, MESA_Y - 0.005, MZ + 0.03));
     mesh(scene, OJ.cajaRedonda(2 * MX + 0.12, 0.5, 0.05, 0.012, 3), rojo, V(0, MESA_Y + 0.23, -MZ - 0.025));
@@ -471,8 +609,20 @@
     metalT.encoding = THREE.LinearEncoding; extra.push(metalT);
     const metalReal = (m, k) => { m.roughnessMap = metalT; m.metalnessMap = metalT; m.roughness = Math.min(1, m.roughness * (k || 2.1)); m.metalness = 1; return m; };
     const lataM = std({ map: lataT, metalness: .62, roughness: .34, envMapIntensity: 1.15 }); lataM.roughnessMap = metalT; lataM.roughness = 0.8;
-    /* lámina de verdad (foto): el relieve y el desgaste del metal debajo de los números pintados */
-    fotoReal(lataM, ['metal_plate', 'rusty_painted_metal'], { mapas: 'n', rx: 1.4, ry: 2, normalScale: 0.6 }, extra);
+    /* la lámina de verdad: galvanizada y llena de golpecitos de tanta bola, con las rayas del uso; el relieve se arma aquí (abolladuras
+       suaves, rayones y el borde de la pintura de los números) y el brillo se baja para que no se vea blanca bajo el bombillo */
+    {
+      const W = 512, H = 736, alt = new Float32Array(W * H), r = azar(29), lc = document.createElement('canvas'); lc.width = W; lc.height = H;
+      const g = lc.getContext('2d'); g.drawImage(lataT.image, 0, 0, W, H); let P = null; try { P = g.getImageData(0, 0, W, H).data; } catch (e) { P = null; }
+      for (let k = 0; k < 420; k++) {      // abolladuras: hoyitos redondos de distintos tamaños, más hacia la rana y el molino
+        const cx = r() * W, cy = r() < 0.5 ? r() * H * 0.6 : r() * H, rad = 3 + r() * 14, prof = 0.25 + r() * 0.6;
+        for (let y = Math.max(0, cy - rad | 0); y < Math.min(H, cy + rad); y++) for (let x = Math.max(0, cx - rad | 0); x < Math.min(W, cx + rad); x++) { const d = Math.hypot(x - cx, y - cy) / rad; if (d < 1) alt[y * W + x] -= prof * (1 + Math.cos(d * Math.PI)) / 2; }
+      }
+      for (let k = 0; k < 900; k++) { const x0 = r() * W, y0 = r() * H, a = r() * 6.28, l = 10 + r() * 70, dx = Math.cos(a), dy = Math.sin(a), p = 0.15 + r() * 0.3; for (let t = 0; t < l; t++) { const x = x0 + dx * t | 0, y = y0 + dy * t | 0; if (x >= 0 && y >= 0 && x < W && y < H) alt[y * W + x] -= p; } }      // rayones
+      if (P) for (let i = 0, k = 0; i < W * H; i++, k += 4) { const sat = Math.max(P[k], P[k + 1], P[k + 2]) - Math.min(P[k], P[k + 1], P[k + 2]); if (sat > 60 || P[k] > 240) alt[i] += 0.5; }      // la pintura de los números queda un pelito más alta
+      const nl = normalDe(alt, W, H, 0.9); nl.wrapS = nl.wrapT = THREE.ClampToEdgeWrapping; extra.push(nl);
+      lataM.normalMap = nl; lataM.normalScale.set(1, 1); lataM.color.setRGB(0.66, 0.65, 0.62); lataM.envMapIntensity = 0.8; lataM.needsUpdate = true;
+    }
     const lata = mesh(scene, new THREE.PlaneGeometry(2 * MX, 2 * MZ), lataM, V(0, MESA_Y, 0), false);
     lata.rotation.x = -Math.PI / 2; lata.receiveShadow = true;
     const bronce = metalReal(std({ color: 0xc9973c, metalness: 1, roughness: .3 }), 1.9);
@@ -539,6 +689,19 @@
         o.connect(f); f.connect(g); g.connect(a.destination); o.start(t); o.stop(t + 0.17); lfo.start(t); lfo.stop(t + 0.17);
       }
     }
+
+    /* ---------------- gente de la tienda (OJ.Gente) ----------------
+       Vecinos mirando junto a la pared: levantan la mano cuando la bola entra en la rana y bailan cuando alguien gana. En celulares de
+       gama baja van menos y sin sombra; si los modelos no cargan, la tienda queda igual. */
+    const DEF_G = [
+      { m: 'megan', x: -0.86, z: -1.3, ry: 0.45, alto: 1.62 },
+      { m: 'martha_anciana', x: 0.9, z: -1.38, ry: -0.45, alto: 1.58, vel: 0.92 },
+      { m: 'campesina', x: -1.22, z: -0.55, ry: 1.0, alto: 1.6 }
+    ];
+    const gente = !opt.demo && OJ.Tejo && OJ.Tejo.foto && OJ.Tejo.foto.multitud && OJ.Gente
+      ? OJ.Tejo.foto.multitud(scene, OJ.HD ? DEF_G : DEF_G.slice(0, 2).map(d => Object.assign({}, d, { sombra: false })), ['quieto', 'saludar', 'samba', 'hiphop', 'dance']) : null;
+    let genteT = 0;
+    game.gente = gente;
 
     /* ---------------- estado ---------------- */
     const st = { pts: [0, 0], turno: 0, ronda: 1, bola: 0, parcial: 0, aciertos: 0, racha: 0, suerte: 14, baila: false, fase: 'apunta', t: 0, fn: null, iaT: 0.65, cand: [], rapido: false,
@@ -676,6 +839,7 @@
         const p = V(ranaG.position.x, BOCA.y, BOCA.z);
         verdes.explotar(p, V(0, 1.4, 1.2), 0.6, 2.4, 1.2); chispas.explotar(p, V(0, 1.2, 1), 0.5, 2.0, 1.0); rojas.explotar(p, V(0, 1.0, 1), 0.4, 1.8, 0.9);
         flashV = 1; saltoRana = 1; shake = 0.025; lentoT = esIA(eq) ? 0 : 0.6; focoT = esIA(eq) ? 0.9 : 1.5; croac(true);
+        if (gente) { gente.lista.forEach(p => p.hacer('saludar', { vueltas: 1, mezcla: 0.25 })); genteT = 2.6; }      // ¡a la rana!: los vecinos levantan la mano
         if (!opt.demo) { OJ.snd.metal(); OJ.snd.punto(); OJ.vib(160); OJ.destello('#c8ffb0', 0.5); OJ.gran(st.baila ? '¡RANA BAILARINA!' : '¡RANA!', '+' + val.v + ' puntos' + extraTxt, '#8dff5a', 2100); }
       } else {
         const m = r.m;
@@ -713,6 +877,7 @@
     }
     function terminar(eq) {
       st.fin = true; st.fase = 'fin'; bola.visible = false; pintar();
+      if (gente) { gente.bailar(); genteT = 0; }      // la tienda celebra: los vecinos se ponen a bailar
       if (opt.demo) return;
       const gano = opt.modo !== 'ia' || eq === 0;
       gano ? OJ.snd.gana() : OJ.snd.pierde();
@@ -767,6 +932,7 @@
       if (st.rapido) { if (!esIA(st.turno) || st.fin) { st.rapido = false; pintar(); } else dt *= 3; }      // adelantar el turno de la máquina
       if (lentoT > 0) { lentoT -= real; dt *= lentoT > .2 ? .3 : 1 - .7 * Math.max(lentoT, 0) / .2; }
       st.tt += dt; camT += real;
+      if (gente) { gente.update(real); if (genteT > 0 && (genteT -= real) <= 0) gente.reposo(); }
       let vu = 0;
       cam.updateMatrixWorld();
       if (st.fase === 'apunta') {
@@ -856,7 +1022,7 @@
       const kk = 1 - Math.exp(-real * kc); camP.lerp(camPD, kk); camL.lerp(camLD, kk);
       cam.position.set(camP.x + (Math.random() - .5) * shake, camP.y + (Math.random() - .5) * shake, camP.z); cam.lookAt(camL);
     };
-    game.dispose = function () { if (hud) hud.remove(); if (OJ.input === game.input) OJ.input = null; extra.muerto = true; OJ.liberar(scene); extra.forEach(o => o.dispose()); zocM.dispose(); if (foco.shadow.map) foco.shadow.map.dispose(); };
+    game.dispose = function () { if (hud) hud.remove(); if (OJ.input === game.input) OJ.input = null; if (gente) gente.dispose(); extra.muerto = true; OJ.liberar(scene); extra.forEach(o => o.dispose()); zocM.dispose(); if (foco.shadow.map) foco.shadow.map.dispose(); };
     game.reiniciar = () => OJ.app.jugar('bolirana', opt);
 
     /* Reflejos del entorno solo en lo que brilla (la lata, la bola, el bronce y la rana): lo demás no los calcula */

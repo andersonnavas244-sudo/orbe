@@ -280,6 +280,137 @@
   }
 
 
+  /* ---------- pintura gastada sobre tablas de verdad ----------
+     gastar(textura, material, { w, h, tile, rot, gasto, bordes, madera }, vivas): toma un lienzo ya pintado (colores, letreros) y, cuando
+     llega la foto de tablas pintadas, lo vuelve esmalte sobre tablas: la veta y las juntas se marcan debajo de la pintura, la pintura se
+     pela donde la foto tiene madera a la vista (y más en los cantos) y con lo mismo se arma el mapa de relieve (la pintura queda un pelo
+     más alta que la madera pelada). w × h = lo que mide la cara en metros; tile = cuántos metros cubre la foto. Si la foto no llega,
+     queda la pintura lisa de siempre. */
+  const imgs = {};
+  function foto(nombre, cb) {
+    let e = imgs[nombre];
+    if (!e) { e = imgs[nombre] = { im: new Image(), ok: false, cbs: [] }; e.im.onload = () => { e.ok = true; const l = e.cbs; e.cbs = []; l.forEach(f => f(e.im)); }; e.im.onerror = () => { e.cbs = []; }; e.im.src = 'img/tex/' + nombre + '_diff.jpg'; }
+    if (e.ok) setTimeout(() => cb(e.im), 0); else e.cbs.push(cb);
+  }
+  function normalDe(alt, W, H, F) {      // mapa de relieve (normales) a partir de un mapa de alturas
+    const c = document.createElement('canvas'); c.width = W; c.height = H;
+    const g = c.getContext('2d'), id = g.createImageData(W, H), d = id.data;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const hx = alt[y * W + (x + 1) % W] - alt[y * W + (x - 1 + W) % W], hy = alt[((y + 1) % H) * W + x] - alt[((y - 1 + H) % H) * W + x];
+      const nx = -hx * F, ny = hy * F, l = 1 / Math.hypot(nx, ny, 1), k = (y * W + x) * 4;
+      d[k] = (nx * l * 0.5 + 0.5) * 255; d[k + 1] = (ny * l * 0.5 + 0.5) * 255; d[k + 2] = (l * 0.5 + 0.5) * 255; d[k + 3] = 255;
+    }
+    g.putImageData(id, 0, 0);
+    const t = new THREE.CanvasTexture(c); t.anisotropy = OJ.aniso || 4; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+  }
+  function gastar(t, mat, o, vivas) {
+    const c = t.image, W = c.width, H = c.height, g = c.getContext('2d'), base = g.getImageData(0, 0, W, H);
+    foto(o.foto || 'blue_painted_planks', im => {
+      if (vivas.muerto) return;
+      const tmp = document.createElement('canvas'); tmp.width = W; tmp.height = H; const q = tmp.getContext('2d');
+      const wM = o.w || 1, hM = o.h || 1, tile = o.tile || 0.9;
+      if (o.rot) {      // tablas a lo largo (la foto tiene las tablas acostadas)
+        q.setTransform(0, 1, -1, 0, W, 0); const a = H * tile / hM, b = W * tile / wM;
+        for (let x = 0; x < H; x += a) for (let y = 0; y < W; y += b) q.drawImage(im, x, y, a + 1, b + 1);
+      } else { const a = W * tile / wM, b = H * tile / hM; for (let x = 0; x < W; x += a) for (let y = 0; y < H; y += b) q.drawImage(im, x, y, a + 1, b + 1); }
+      let F; try { F = q.getImageData(0, 0, W, H).data; } catch (e) { return; }      // lienzo bloqueado: queda la pintura lisa
+      const P = base.data, out = g.createImageData(W, H), D = out.data, alt = new Float32Array(W * H);
+      const ga = o.gasto == null ? 0.5 : o.gasto, bo = (o.bordes == null ? 0.05 : o.bordes) * Math.min(W, H), md = o.madera || [0.95, 0.8, 0.62];
+      for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i++) {
+        const k = i * 4, r = F[k] / 255, gg = F[k + 1] / 255, b = F[k + 2] / 255, lum = (r + gg + b) / 3;
+        const borde = bo > 0 ? Math.max(0, 1 - Math.min(x, W - 1 - x, y, H - 1 - y) / bo) : 0;
+        const a0 = -0.015 - 0.04 * ga - 0.06 * borde * borde, u = Math.min(1, Math.max(0, (r - b - a0) / 0.045)), m = u * u * (3 - 2 * u) * (o.max == null ? 1 : o.max);
+        const sh = Math.min(1.12, Math.max(0.5, 0.78 + (lum - 0.39) * 1.15));
+        D[k] = P[k] * sh * (1 - m) + F[k] * md[0] * m; D[k + 1] = P[k + 1] * sh * (1 - m) + F[k + 1] * md[1] * m; D[k + 2] = P[k + 2] * sh * (1 - m) + F[k + 2] * md[2] * m; D[k + 3] = 255;
+        alt[i] = lum * 1.4 + (1 - m) * 0.35;
+      }
+      g.putImageData(out, 0, 0); t.needsUpdate = true;
+      const nt = normalDe(alt, W, H, o.relieve || 2.2); vivas.push(nt);
+      mat.normalMap = nt; mat.normalScale.set(1, 1); mat.needsUpdate = true;
+    });
+  }
+  /* ---------- ladrillo tolete a la vista, a escala ----------
+     Hilada de 7,5 cm (ladrillo de 6,5 cm + 1 cm de pega) y ladrillos de 24,5 cm en trabe. El lienzo cubre 1,02 × 0,975 m y se repite;
+     cada ladrillo tiene su tono, sus poros y sus despiques, y la pega va hundida en el mapa de relieve. pintura = color si está pintado. */
+  const LAD_W = 1.02, LAD_H = 0.975;
+  function ladrillo(sem, pintura) {
+    const W = OJ.HD ? 1024 : 512, H = W, FILAS = 13, POR = 4, fy = 1024 / FILAS, fx = 1024 / POR, pega = 9;      // se dibuja en 1024 y se escala (gama baja: 512)
+    const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+    const a = document.createElement('canvas'); a.width = W; a.height = H; const ga = a.getContext('2d');
+    g.fillStyle = pintura || '#8f877c'; g.fillRect(0, 0, W, H); ga.fillStyle = '#262626'; ga.fillRect(0, 0, W, H); g.scale(W / 1024, H / 1024); ga.scale(W / 1024, H / 1024);
+    const caja = (q, x0, y0, w, h, rr) => { q.beginPath(); q.moveTo(x0 + rr, y0); q.arcTo(x0 + w, y0, x0 + w, y0 + h, rr); q.arcTo(x0 + w, y0 + h, x0, y0 + h, rr); q.arcTo(x0, y0 + h, x0, y0, rr); q.arcTo(x0, y0, x0 + w, y0, rr); q.fill(); };
+    for (let f = 0; f < FILAS; f++) for (let k = -1; k <= POR; k++) {
+      // cada ladrillo con su propio azar (el mismo en las dos puntas del lienzo: al repetirse no se nota la costura)
+      let z = ((f * 31 + ((k + POR) % POR) * 7 + (sem || 7) * 13) % 2147483646) + 1; const rb = () => (z = z * 16807 % 2147483647) / 2147483647; for (let i = 0; i < 3; i++) rb();
+      const x0 = k * fx + (f % 2 ? fx / 2 : 0) + pega / 2 + (rb() - 0.5) * 3, y0 = f * fy + pega / 2 + (rb() - 0.5) * 2, w = fx - pega + (rb() - 0.5) * 4, h = fy - pega + (rb() - 0.5) * 2, rr = 3 + rb() * 3;
+      if (!pintura) {      // cara del ladrillo: su tono, quemado disparejo y alguna mancha de cal
+        g.fillStyle = 'hsl(' + (11 + rb() * 13).toFixed(1) + ',' + (48 + rb() * 18).toFixed(0) + '%,' + (30 + rb() * 13).toFixed(0) + '%)'; caja(g, x0, y0, w, h, rr);
+        const gr = g.createLinearGradient(x0, y0, x0 + w, y0 + h); gr.addColorStop(0, 'rgba(60,15,5,' + (rb() * 0.35).toFixed(2) + ')'); gr.addColorStop(0.5, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(255,170,120,' + (rb() * 0.15).toFixed(2) + ')');
+        g.fillStyle = gr; caja(g, x0, y0, w, h, rr);
+        if (rb() < 0.25) { g.fillStyle = 'rgba(225,215,195,' + (0.1 + rb() * 0.2).toFixed(2) + ')'; g.beginPath(); g.ellipse(x0 + rb() * w, y0 + rb() * h, 10 + rb() * 30, 4 + rb() * 10, 0, 0, 6.3); g.fill(); }
+      }
+      ga.fillStyle = '#d0d0d0'; caja(ga, x0, y0, w, h, rr);
+      for (let p = 0; p < 4; p++) if (rb() < 0.35) {      // despiques en las aristas: se ven hundidos
+        const ex = x0 + (rb() < 0.5 ? 0 : w), ey = y0 + rb() * h, rp = 3 + rb() * 7;
+        ga.fillStyle = '#5a5a5a'; ga.beginPath(); ga.arc(ex, ey, rp, 0, 6.3); ga.fill();
+        if (!pintura) { g.fillStyle = 'rgba(70,40,30,.55)'; g.beginPath(); g.arc(ex, ey, rp, 0, 6.3); g.fill(); }
+      }
+    }
+    // poros y granito, en el color y en el relieve
+    g.setTransform(1, 0, 0, 1, 0, 0); ga.setTransform(1, 0, 0, 1, 0, 0);
+    const id = g.getImageData(0, 0, W, H), d = id.data, ia = ga.getImageData(0, 0, W, H).data, alt = new Float32Array(W * H);
+    for (let i = 0, k = 0; i < W * H; i++, k += 4) {
+      const n = (Math.random() - 0.5), pr = Math.random() < 0.012 ? -0.35 : 0, lad = ia[k] / 255;
+      const v = 1 + n * (lad > 0.5 ? 0.16 : 0.3) + pr;
+      d[k] = Math.min(255, d[k] * v); d[k + 1] = Math.min(255, d[k + 1] * v); d[k + 2] = Math.min(255, d[k + 2] * v);
+      alt[i] = lad * 1.2 + n * 0.12 + pr * 0.6;
+    }
+    g.putImageData(id, 0, 0);
+    // la pega es arena con cemento: se suaviza el borde del relieve para que la junta se vea redondeada
+    const blur = new Float32Array(W * H);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { let sum = 0; for (let q = -2; q <= 2; q++) sum += alt[y * W + (x + q + W) % W]; blur[y * W + x] = sum / 5; }
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { let sum = 0; for (let q = -2; q <= 2; q++) sum += blur[((y + q + H) % H) * W + x]; alt[y * W + x] = sum / 5 + (alt[y * W + x] - blur[y * W + x]) * 0.5; }
+    const map = new THREE.CanvasTexture(c); map.encoding = THREE.sRGBEncoding; map.anisotropy = OJ.aniso || 4; map.wrapS = map.wrapT = THREE.RepeatWrapping;
+    return { map, normalMap: normalDe(alt, W, H, 3.2) };
+  }
+  /* Plano de pared con coordenadas en metros para el ladrillo (u = x / LAD_W, v = y / LAD_H) */
+  function paredLadrillo(ancho, y0, y1) {
+    const g = new THREE.PlaneGeometry(ancho, y1 - y0), q = g.attributes.position, u = g.attributes.uv;
+    for (let i = 0; i < q.count; i++) u.setXY(i, (q.getX(i) + ancho / 2) / LAD_W, (q.getY(i) + (y0 + y1) / 2) / LAD_H);
+    return g;
+  }
+  /* ---------- canasta de gaseosa de plástico, con sus botellas (sin marcas) ----------
+     Paredes caladas (lienzo con huecos y alphaTest), bordes redondeados, rayones del uso y 12 botellas de vidrio con tapa. */
+  function canastaGaseosa(color, sem) {
+    const g = new THREE.Group(), W = 0.46, D = 0.32, H = 0.3;
+    let s = sem || 3; const r = () => (s = s * 16807 % 2147483647) / 2147483647;
+    const lado = (w, h) => OJ.tex(256, 192, (q, cw, ch) => {
+      q.fillStyle = color; q.fillRect(0, 0, cw, ch);
+      const gr = q.createLinearGradient(0, 0, 0, ch); gr.addColorStop(0, 'rgba(255,255,255,.18)'); gr.addColorStop(0.1, 'rgba(255,255,255,0)'); gr.addColorStop(0.85, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,.28)'); q.fillStyle = gr; q.fillRect(0, 0, cw, ch);
+      for (let k = 0; k < 160; k++) { q.strokeStyle = 'rgba(255,255,255,' + (r() * 0.25).toFixed(2) + ')'; q.lineWidth = 0.6; const x = r() * cw, y = r() * ch; q.beginPath(); q.moveTo(x, y); q.lineTo(x + (r() - 0.5) * 30, y + (r() - 0.5) * 8); q.stroke(); }
+      for (let k = 0; k < 40; k++) { q.fillStyle = 'rgba(30,20,10,' + (r() * 0.2).toFixed(2) + ')'; q.fillRect(r() * cw, r() * ch, 2 + r() * 10, 1 + r() * 3); }
+      q.globalCompositeOperation = 'destination-out';      // los calados
+      const n = Math.max(2, Math.round(w / 0.075)), cw2 = (cw - 24) / n;
+      for (let i = 0; i < n; i++) for (let j = 0; j < 2; j++) { const x = 12 + i * cw2 + 4, y = 52 + j * 66, ww = cw2 - 8, hh = 54; q.beginPath(); q.moveTo(x + 6, y); q.arcTo(x + ww, y, x + ww, y + hh, 6); q.arcTo(x + ww, y + hh, x, y + hh, 6); q.arcTo(x, y + hh, x, y, 6); q.arcTo(x, y, x + ww, y, 6); q.fill(); }
+      q.beginPath(); q.moveTo(cw / 2 - 40, 14); q.arcTo(cw / 2 + 40, 14, cw / 2 + 40, 38, 10); q.arcTo(cw / 2 + 40, 38, cw / 2 - 40, 38, 10); q.arcTo(cw / 2 - 40, 38, cw / 2 - 40, 14, 10); q.arcTo(cw / 2 - 40, 14, cw / 2 + 40, 14, 10); q.fill();      // la manija
+      q.globalCompositeOperation = 'source-over';
+    });
+    const tl = lado(W, H), tc = lado(D, H);
+    const mL = OJ.std({ map: tl, roughness: 0.48, metalness: 0, alphaTest: 0.5, side: THREE.DoubleSide, envMapIntensity: 0.5 }), mC = mL.clone(); mC.map = tc;
+    [[W, 0, D / 2, 0, mL], [W, 0, -D / 2, Math.PI, mL], [D, W / 2, 0, Math.PI / 2, mC], [D, -W / 2, 0, -Math.PI / 2, mC]].forEach(p => { const m = OJ.mesh(g, new THREE.PlaneGeometry(p[0], H), p[4], OJ.V(p[1], H / 2, p[2])); m.rotation.y = p[3]; });
+    const fondoM = OJ.std({ color: new THREE.Color(color).multiplyScalar(0.55), roughness: 0.6, metalness: 0 });
+    OJ.mesh(g, new THREE.BoxGeometry(W, 0.012, D), fondoM, OJ.V(0, 0.006, 0));
+    [[W + 0.012, 0.022, 0.012, 0, D / 2], [W + 0.012, 0.022, 0.012, 0, -D / 2], [0.012, 0.022, D, W / 2, 0], [0.012, 0.022, D, -W / 2, 0]].forEach(p => OJ.mesh(g, OJ.cajaRedonda(p[0], p[1], p[2], 0.005, 2), fondoM, OJ.V(p[3], H - 0.008, p[4])));      // el borde de arriba, reforzado
+    // botellas: vidrio verde o ámbar, sin etiqueta de marca, con tapa metálica
+    const bot = new THREE.LatheGeometry([[0, 0], [0.029, 0], [0.031, 0.012], [0.031, 0.15], [0.026, 0.18], [0.012, 0.225], [0.011, 0.27], [0.0135, 0.274], [0.0135, 0.282], [0, 0.284]].map(p => new THREE.Vector2(p[0], p[1])), 14);
+    const vid = new THREE.MeshStandardMaterial({ color: r() < 0.5 ? 0x2c5a2a : 0x5a2c0c, roughness: 0.08, metalness: 0, transparent: true, opacity: 0.86, envMapIntensity: 1.6 });
+    const inst = new THREE.InstancedMesh(bot, vid, 12), dm = new THREE.Object3D(); let n = 0;
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) { dm.position.set(-W / 2 + W / 8 + i * W / 4, 0.012, -D / 2 + D / 6 + j * D / 3); dm.rotation.set((r() - 0.5) * 0.06, r() * 6, (r() - 0.5) * 0.06); dm.updateMatrix(); inst.setMatrixAt(n++, dm.matrix); }
+    inst.castShadow = true; g.add(inst);
+    return g;
+  }
+
+
   OJ.Rana3D = function (opt) {
     opt = Object.assign({}, opt);
     const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(42, 1, 0.08, 30);
@@ -287,7 +418,7 @@
     const CAS = CASILLAS.map(c => Object.assign({}, c, opt.puntos && opt.puntos[c.id] != null ? { puntos: opt.puntos[c.id] } : null));
     const cas = id => CAS.find(c => c.id === id);
     const rnd = OJ.rnd, lam = o => new THREE.MeshLambertMaterial(o);
-    const laca = o => new THREE.MeshPhysicalMaterial(Object.assign({ metalness: 0, clearcoat: 0.4, clearcoatRoughness: 0.3 }, o));      // madera pintada y lacada
+    const laca = o => std(Object.assign({ metalness: 0 }, o));      // madera pintada con esmalte (material estándar)
     const azar = q => () => (q = q * 16807 % 2147483647) / 2147483647;      // azar propio para los detalles nuevos (no cambia la semilla de lo demás)
     const rr = (g, x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
     const vivas = [], sueltos = [];      // fotos cargadas y materiales que pueden no llegar a entrar a la escena
@@ -328,17 +459,17 @@
       g.strokeStyle = 'rgba(60,40,20,.35)'; g.lineWidth = 2; for (let k = 0; k < 5; k++) { let x = rnd() * w, y = rnd() * h * .5; g.beginPath(); g.moveTo(x, y); for (let j = 0; j < 7; j++) { x += (rnd() - .5) * 50; y += rnd() * 36; g.lineTo(x, y); } g.stroke(); }
     });
     const paredPint = mesh(scene, new THREE.PlaneGeometry(6, 3.2), lam({ map: paredT }), V(0, 1.6, PARED_Z), false); paredPint.receiveShadow = true;
-    /* pared de verdad: ladrillo pintado (foto con su relieve), crema arriba y zócalo verde de esmalte, con la cinta amarilla y la greca
-       pintadas encima. Si la foto no está, queda la pared pintada de siempre. */
+    /* pared de verdad: ladrillo a la vista arriba y zócalo verde de esmalte, con la cinta amarilla y la greca pintadas encima */
     {
-      const ZOC = 1.28, CINTA = 0.064, LADO = 1.7, PW = 6, PH = 3.2;
-      const arribaM = std({ roughness: 0.95, metalness: 0, envMapIntensity: 0.2 }), zocM = std({ roughness: 0.95, metalness: 0, envMapIntensity: 0.35 }); sueltos.push(arribaM, zocM);
-      const plano = (y0, y1) => { const g = new THREE.PlaneGeometry(PW, y1 - y0), q = g.attributes.position, u = g.attributes.uv; for (let i = 0; i < q.count; i++) u.setXY(i, q.getX(i) / LADO, (q.getY(i) + (y0 + y1) / 2) / LADO); return g; };
-      fotoReal([arribaM, zocM], ['white_bricks', 'plastered_wall_02', 'yellow_plaster_02', 'clay_plaster'], { color: [new THREE.Color(0xf6e6bd), new THREE.Color(0x1f8060)], roughness: 1, normalScale: 1.25, listo() {
+      const ZOC = 1.28, CINTA = 0.064, PW = 6, PH = 3.2;
+      /* ladrillo tolete a la vista y a escala (hiladas de 7,5 cm) arriba, y el zócalo de ladrillo pintado de verde esmalte abajo */
+      const LAD = ladrillo(7), LADP = ladrillo(9, '#1d7356'); vivas.push(LAD.map, LAD.normalMap, LADP.map, LADP.normalMap);
+      const arribaM = std({ map: LAD.map, normalMap: LAD.normalMap, roughness: 0.93, metalness: 0, envMapIntensity: 0.15 }), zocM = std({ map: LADP.map, normalMap: LADP.normalMap, roughness: 0.5, metalness: 0, envMapIntensity: 0.35 });
+      arribaM.normalScale.set(1.3, 1.3);
+      {
         scene.remove(paredPint); paredPint.geometry.dispose(); paredPint.material.dispose(); paredT.dispose();
-        zocM.roughness = 0.62;      // el esmalte del zócalo brilla un poco más que la cal de arriba
-        mesh(scene, plano(ZOC + CINTA, PH), arribaM, V(0, (ZOC + CINTA + PH) / 2, PARED_Z), false).receiveShadow = true;
-        mesh(scene, plano(0, ZOC + CINTA), zocM, V(0, (ZOC + CINTA) / 2, PARED_Z), false).receiveShadow = true;
+        mesh(scene, paredLadrillo(PW, ZOC + CINTA, PH), arribaM, V(0, (ZOC + CINTA + PH) / 2, PARED_Z), false).receiveShadow = true;
+        mesh(scene, paredLadrillo(PW, 0, ZOC + CINTA), zocM, V(0, (ZOC + CINTA) / 2, PARED_Z), false).receiveShadow = true;
         const encimaT = tex(1024, 544, (g, w, h) => {
           const yy = m => (1 - m / PH) * h, r = azar(7), y0 = yy(1.1);
           g.fillStyle = '#f2c230'; g.fillRect(0, yy(ZOC + CINTA), w, yy(ZOC) - yy(ZOC + CINTA));
@@ -353,7 +484,7 @@
           const ab = g.createLinearGradient(0, h * .8, 0, h); ab.addColorStop(0, 'rgba(10,6,2,0)'); ab.addColorStop(1, 'rgba(10,6,2,.45)'); g.fillStyle = ab; g.fillRect(0, h * .8, w, h * .2);
         });
         mesh(scene, new THREE.PlaneGeometry(PW, PH), lam({ map: encimaT, transparent: true, depthWrite: false }), V(0, PH / 2, PARED_Z + 0.002), false);
-      } }, vivas);
+      }
     }
     /* afiche del torneo (dibujo propio) */
     const aficheT = tex(768, 1024, (g, w, h) => {
@@ -375,26 +506,36 @@
     const repisa = std({ color: 0x6a4024, roughness: 0.75, metalness: 0, envMapIntensity: 0.3 });
     mesh(scene, new THREE.BoxGeometry(0.8, 0.035, 0.16), repisa, V(0.62, 1.42, PARED_Z + 0.08));
     const botG = new THREE.LatheGeometry([[0, 0], [0.034, 0], [0.036, 0.02], [0.036, 0.13], [0.03, 0.16], [0.014, 0.2], [0.013, 0.25], [0.016, 0.255], [0, 0.257]].map(a => new THREE.Vector2(a[0], a[1])), 14);
-    [[0.34, 0x2e7d4a], [0.46, 0x8a4a1a], [0.57, 0xc9302c], [0.69, 0x2e7d4a], [0.8, 0xe8b33a], [0.9, 0x8a4a1a]].forEach(b => mesh(scene, botG, std({ color: b[1], roughness: 0.15, metalness: 0, transparent: true, opacity: 0.88, envMapIntensity: 1.6 }), V(b[0], 1.44, PARED_Z + 0.08), false));
-    const canG = OJ.cajaRedonda(0.46, 0.3, 0.34, 0.025, 2);
-    const canT = c => tex(256, 192, (g, w, h) => {
-      g.fillStyle = c; g.fillRect(0, 0, w, h);
-      const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(255,255,255,.16)'); gr.addColorStop(.5, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,.3)'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
-      g.fillStyle = 'rgba(10,5,2,.6)'; for (let i = 0; i < 6; i++) for (let j = 0; j < 2; j++) { rr(g, 12 + i * 40, 66 + j * 58, 30, 46, 6); g.fill(); }
-      rr(g, w / 2 - 46, 20, 92, 28, 12); g.fill();
-      g.fillStyle = 'rgba(255,255,255,.2)'; g.fillRect(0, 0, w, 7); g.fillRect(0, 56, w, 3); for (let i = 0; i <= 6; i++) g.fillRect(4 + i * 40, 60, 3, h - 68);
-      g.fillStyle = 'rgba(0,0,0,.32)'; g.fillRect(0, h - 9, w, 9); g.fillRect(0, 59, w, 3);
+    /* en la repisa: botellas de vidrio sin etiqueta, dos frascos de dulces y un radiecito viejo (todo genérico, sin marcas) */
+    [[0.8, 0x2c5a2a], [0.88, 0x5a2c0c], [0.96, 0x2c5a2a]].forEach(b => mesh(scene, botG, std({ color: b[1], roughness: 0.08, metalness: 0, transparent: true, opacity: 0.86, envMapIntensity: 1.6 }), V(b[0], 1.4375, PARED_Z + 0.08), false));
+    {
+      const dulcesT = c => tex(256, 128, (g, w, h) => { g.fillStyle = '#3a2412'; g.fillRect(0, 0, w, h); const r = azar(c.length * 13); for (let k = 0; k < 260; k++) { g.fillStyle = c[k % c.length]; g.beginPath(); g.arc(r() * w, r() * h, 6 + r() * 5, 0, TAU); g.fill(); g.fillStyle = 'rgba(255,255,255,.35)'; g.beginPath(); g.arc(r() * w, r() * h, 2, 0, TAU); g.fill(); } });
+      const vidrioM = std({ color: 0xeaf4f0, roughness: 0.04, metalness: 0, transparent: true, opacity: 0.28, envMapIntensity: 2.2, depthWrite: false });
+      const tapaF = std({ color: 0xc8202a, roughness: 0.4, metalness: 0.5 });
+      [[0.3, ['#e53935', '#fcd116', '#ff8a1a', '#ffffff']], [0.46, ['#7b3f1d', '#5a2c0c', '#e6c07a']]].forEach(f => {
+        mesh(scene, new THREE.CylinderGeometry(0.052, 0.052, 0.12, 20), std({ map: dulcesT(f[1]), roughness: 0.5 }), V(f[0], 1.4375 + 0.062, PARED_Z + 0.08), false);
+        mesh(scene, new THREE.CylinderGeometry(0.058, 0.058, 0.17, 24, 1, true), vidrioM, V(f[0], 1.4375 + 0.085, PARED_Z + 0.08), false);
+        mesh(scene, new THREE.CylinderGeometry(0.05, 0.05, 0.02, 20), tapaF, V(f[0], 1.4375 + 0.18, PARED_Z + 0.08), false);
+      });
+      const radio = new THREE.Group(); radio.position.set(0.63, 1.4375, PARED_Z + 0.075); scene.add(radio);
+      mesh(radio, OJ.cajaRedonda(0.2, 0.12, 0.08, 0.012, 3), std({ color: 0x3a2a1c, roughness: 0.45, metalness: 0.1 }), V(0, 0.06, 0));
+      mesh(radio, new THREE.CircleGeometry(0.038, 20), std({ map: tex(64, 64, (g, w) => { g.fillStyle = '#c9b48a'; g.fillRect(0, 0, w, w); g.fillStyle = '#4a3a22'; for (let y = 4; y < w; y += 6) for (let x = 4; x < w; x += 6) g.fillRect(x, y, 2.4, 2.4); }), roughness: 0.8 }), V(-0.045, 0.06, 0.041), false);
+      mesh(radio, new THREE.PlaneGeometry(0.07, 0.03), std({ color: 0xf2e6c0, emissive: 0x6a4a10, roughness: 0.3 }), V(0.05, 0.075, 0.041), false);
+      mesh(radio, new THREE.CylinderGeometry(0.003, 0.003, 0.22, 6), std({ color: 0xcfd3d8, metalness: 1, roughness: 0.3 }), V(0.07, 0.2, 0), false).rotation.z = -0.5;
+    }
+    /* canastas de gaseosa de plástico apiladas, con sus botellas */
+    [[-0.95, 0, -1.15, '#b3201b', 0.08, 3], [-0.95, 0.3, -1.15, '#e0a000', -0.06, 5], [0.98, 0, -1.1, '#1746a8', -0.1, 8], [1.02, 0.3, -1.12, '#b3201b', 0.15, 11]].forEach(c => {
+      const k = canastaGaseosa(c[3], c[5]); k.position.set(c[0], c[1], c[2]); k.rotation.y = c[4]; scene.add(k);
     });
-    [[-0.95, 0.15, -1.15, '#a81f1a'], [-0.95, 0.46, -1.15, '#d99a00'], [0.98, 0.15, -1.1, '#1746a8']].forEach(c => mesh(scene, canG, lam({ map: canT(c[3]) }), V(c[0], c[1], c[2])));
     /* bombillo colgante */
     const bombX = 0.2, bombY = 2.02, bombZ = -0.75;
     mesh(scene, new THREE.CylinderGeometry(0.004, 0.004, 1.2, 5), lam({ color: 0x151515 }), V(bombX, bombY + 0.66, bombZ), false);
     mesh(scene, new THREE.CylinderGeometry(0.018, 0.02, 0.05, 10), lam({ color: 0x2a2a2a }), V(bombX, bombY + 0.05, bombZ), false);
-    mesh(scene, new THREE.SphereGeometry(0.04, 16, 12), new THREE.MeshBasicMaterial({ color: 0xfff1c8, toneMapped: false }), V(bombX, bombY, bombZ), false);
-    const halo = sprite(scene, 0xffd890, V(bombX, bombY, bombZ), 0.75, 0.6, true);
+    mesh(scene, new THREE.SphereGeometry(0.04, 16, 12), new THREE.MeshBasicMaterial({ color: 0xffe0a0, toneMapped: false }), V(bombX, bombY, bombZ), false);
+    const halo = sprite(scene, 0xffc870, V(bombX, bombY, bombZ), 0.85, 0.6, true); sprite(scene, 0xfff2d0, V(bombX, bombY, bombZ), 0.16, 0.95, true);
     /* luz de bombillo: una sola luz cálida que cae en cono sobre el cajón y deja el resto de la tienda en penumbra, con sombras suaves */
-    scene.add(new THREE.HemisphereLight(0xffe6c4, 0x38220f, 0.3));
-    const foco = new THREE.SpotLight(0xffd6a0, 3.1, 9, 0.6, 0.85, 1.2); foco.position.set(0.5, 2.9, 1.0); foco.target.position.set(0, TOP - 0.15, -0.3);
+    scene.add(new THREE.HemisphereLight(0xffdcb0, 0x2a180a, 0.24));
+    const foco = new THREE.SpotLight(0xffc488, 3.6, 9, 0.62, 0.8, 1.2); foco.position.set(0.5, 2.9, 1.0); foco.target.position.set(0, TOP - 0.15, -0.3);
     foco.castShadow = true; foco.shadow.mapSize.set(1024, 1024); foco.shadow.camera.near = 1; foco.shadow.camera.far = 6; foco.shadow.bias = -0.0008; foco.shadow.normalBias = 0.004; foco.shadow.radius = 4;
     scene.add(foco, foco.target);
     const relleno = new THREE.DirectionalLight(0xffdcb0, 0.14); relleno.position.set(-2, 2.5, 4); scene.add(relleno);
@@ -408,8 +549,8 @@
       if (extra) extra(g, w, h);
     });
     const marco = (g, w, h) => { g.strokeStyle = AMA; g.lineWidth = 16; g.strokeRect(26, 26, w - 52, h - 52); g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = 3; g.strokeRect(40, 40, w - 80, h - 80); };
-    const rojoM = laca({ map: pintura(ROJO, marco), roughness: 0.42, envMapIntensity: 0.7 });
-    const amaM = laca({ map: pintura(AMA), roughness: 0.4, envMapIntensity: 0.7 });
+    const rojoM = laca({ map: pintura(ROJO, marco), roughness: 0.55, envMapIntensity: 0.55 });
+    const amaM = laca({ map: pintura(AMA), roughness: 0.52, envMapIntensity: 0.55 });
     { const st = tex(128, 128, (g, w, h) => { const gr = g.createRadialGradient(64, 64, 10, 64, 64, 64); gr.addColorStop(0, 'rgba(8,4,2,.75)'); gr.addColorStop(.6, 'rgba(8,4,2,.4)'); gr.addColorStop(1, 'rgba(8,4,2,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
       mesh(scene, new THREE.PlaneGeometry(2 * MX + 0.75, 2 * MZ + 0.75).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: st, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), V(0, 0.004, 0), false); }
     const maderaM = std({ map: pintura('#5a3418'), roughness: 0.55, metalness: 0, envMapIntensity: 0.5 });
@@ -432,7 +573,7 @@
         g.fillStyle = '#fff3c4'; g.font = '800 ' + (String(val).length > 2 ? 76 : 88) + 'px ' + FUENTE; g.fillText(String(val), x, h * .19);
       });
     });
-    const frenteM = laca({ map: frenteT, roughness: 0.42, envMapIntensity: 0.7 }); pintados.push(frenteM);
+    const frenteM = laca({ map: frenteT, roughness: 0.55, envMapIntensity: 0.55 }); pintados.push(frenteM);
     mesh(scene, new THREE.BoxGeometry(BW, BY1 - BY0, BD), [rojoM, rojoM, maderaM, maderaM, rojoM, rojoM], V(0, (BY0 + BY1) / 2, 0));
     mesh(scene, new THREE.PlaneGeometry(BW, TOP + 0.012 - BY0), frenteM, V(0, (BY0 + TOP + 0.012) / 2, BD / 2 + 0.032), false).receiveShadow = true;
     mesh(scene, new THREE.BoxGeometry(BW, TOP + 0.012 - BY1, 0.03), rojoM, V(0, (BY1 + TOP + 0.012) / 2, MZ + 0.015));
@@ -479,10 +620,15 @@
     const tapaG = new THREE.ExtrudeGeometry(forma, { depth: 0.02, bevelEnabled: false, curveSegments: 28 });
     { const P = tapaG.attributes.position, U = tapaG.attributes.uv; for (let i = 0; i < P.count; i++) U.setXY(i, (P.getX(i) + MX) / (2 * MX), (P.getY(i) + MZ) / (2 * MZ)); }
     tapaG.rotateX(-Math.PI / 2);
-    const tapaM = laca({ map: tapaT, roughness: 0.38, envMapIntensity: 0.85, clearcoat: 0.55, clearcoatRoughness: 0.22 }); pintados.push(tapaM);
+    const tapaM = laca({ map: tapaT, roughness: 0.5, envMapIntensity: 0.6 }); pintados.push(tapaM);
     mesh(scene, tapaG, tapaM, V(0, TOP - 0.02, 0), false).receiveShadow = true;
-    fotoReal(pintados, ['blue_painted_planks', 'green_rough_planks', 'distressed_painted_planks', 'weathered_planks'], { mapas: 'nr', rx: 1, rot: Math.PI / 2, normalScale: 0.9,
-      listo() { pintados.forEach(m => { m.roughness = Math.min(1, m.roughness * 1.75); if (m.clearcoat != null) m.clearcoatRoughness = 0.3; }); } }, vivas);
+    /* la pintura de verdad: esmalte sobre tablas (foto), pelado en los cantos y donde más pegan las argollas, con el relieve de las tablas */
+    const MAD = [0.72, 0.52, 0.36];      // la madera pelada: tabla vieja, café grisácea
+    gastar(rojoM.map, rojoM, { w: 0.92, h: 0.44, tile: 0.8, gasto: 0.4, bordes: 0.06, madera: MAD }, vivas);
+    gastar(amaM.map, amaM, { w: 1.06, h: 0.25, tile: 0.8, gasto: 0.5, bordes: 0.12, madera: MAD }, vivas);
+    gastar(frenteT, frenteM, { w: 0.86, h: 0.45, tile: 0.8, gasto: 0.25, bordes: 0.05, madera: MAD }, vivas);
+    gastar(espT, espM, { w: 0.86, h: 0.56, tile: 0.8, gasto: 0.2, bordes: 0.05, madera: MAD }, vivas);
+    gastar(tapaT, tapaM, { w: 0.8, h: 1.0, tile: 0.8, rot: true, gasto: 0.25, bordes: 0.03, relieve: 1.6, madera: MAD, max: 0.45 }, vivas);      // en la tapa se pela poquito: los números se tienen que leer
     const tuboT = tex(8, 64, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#5a3418'); gr.addColorStop(.5, '#170c06'); gr.addColorStop(1, '#040201'); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
     mesh(scene, unir(SUELO.map(c => { const r = c.tipo === 'molino' ? MOL.r : c.tipo === 'puente' ? 0.04 : HR; return [new THREE.CylinderGeometry(r, r, 0.12, 24, 1, true), M([c.x, TOP - 0.08, c.z])]; })), new THREE.MeshBasicMaterial({ map: tuboT, side: THREE.BackSide }), null, false);
     mesh(scene, new THREE.PlaneGeometry(2 * MX, 2 * MZ).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x030201 }), V(0, TOP - 0.139, 0), false);
@@ -617,6 +763,19 @@
     const tmp = V(0, 0, 0), tmp2 = V(0, 0, 0), cero = V(0, 0, 0);
     const CP = V(0, 1.95, 2.7), LK = V(0, 0.95, -0.12), FR = V(RANA.x, TOP + 0.2, RANA.z);
 
+    /* ---------------- gente de la tienda (OJ.Gente) ----------------
+       Dos o tres vecinos mirando el juego junto a la pared; aplauden (saludan) cuando la argolla entra en la boca y bailan cuando
+       alguien gana. En celulares de gama baja van menos y sin sombra; si los modelos no cargan, la tienda queda igual. */
+    const DEF_G = [
+      { m: 'megan', x: -0.74, z: -1.28, ry: 0.35, alto: 1.62 },
+      { m: 'martha_anciana', x: 0.66, z: -1.34, ry: -0.35, alto: 1.58, vel: 0.92 },
+      { m: 'campesino', x: 1.08, z: -0.78, ry: -0.9, alto: 1.7 }
+    ];
+    const gente = OJ.Tejo && OJ.Tejo.foto && OJ.Tejo.foto.multitud && OJ.Gente
+      ? OJ.Tejo.foto.multitud(scene, OJ.HD ? DEF_G : DEF_G.slice(0, 2).map(d => Object.assign({}, d, { sombra: false })), ['quieto', 'saludar', 'samba', 'hiphop', 'dance']) : null;
+    let genteT = 0;      // cuánto falta para que vuelvan a quedarse quietos después de aplaudir
+    view.gente = gente;
+
     /* ---------------- API ---------------- */
     view.CASILLAS = CAS; view.ANG_MAX = ANG_MAX;
     view.hora = () => tt;
@@ -642,7 +801,8 @@
       let ar = argollas.find(q => q.est === 'libre'); if (!ar) { ar = argollas.slice().sort((x, y) => x.n - y.n)[0]; }
       ar.est = 'vuelo'; ar.n = ++orden; ar.m.visible = true; ar.m.scale.setScalar(1);
       argMano.getWorldPosition(ar.de);
-      vuelo = { sim, t: 0, ar, cb, evi: 0, giro: Math.random() * TAU };
+      vuelo = { sim, t: 0, ar, cb, evi: 0, giro: Math.random() * TAU, yaw: 0, spin: 12 + Math.random() * 5, tilt: 0, ph: Math.random() * TAU };
+      ar.wob = null;
       view.guia(null); flick = 1; cargaObj = 0; zoomObj = 0.35; OJ.snd.silbido();
       return true;
     };
@@ -659,8 +819,10 @@
         fiesta = 1; fiestaN = 0; salto = 1; zoomObj = 1; tiembla = 1; rayos.visible = true;
         tmp.set(RANA.x, TOP + 0.24, RANA.z + 0.08); chOro.explotar(tmp, tmp2.set(0, 2.4, 0.6), 0.6, 3, 1.5); chBlanca.explotar(tmp, tmp2.set(0, 1.6, 0.4), 0.4, 2.2, 1.1); chVerde.explotar(tmp, tmp2.set(0, 2.8, 0.2), 0.8, 3.6, 1.7);
         croar(); OJ.snd.gana(); OJ.vib(180); if (OJ.destello) OJ.destello('#ffe9a0', 0.4);
+        if (gente) { gente.lista.forEach(p => p.hacer('saludar', { vueltas: 1, mezcla: 0.25 })); genteT = 2.6; }      // ¡en la boca!: los vecinos levantan la mano
       } else if (tipo === 'gana') {
         fiesta = Math.max(fiesta, 0.6); fiestaN = 0; confeti(tmp.set(0, TOP + 0.5, 0), 90, 2.4); OJ.snd.gana();
+        if (gente) { gente.bailar(); genteT = 10; }      // la tienda celebra: los vecinos se ponen a bailar un buen rato
       } else {
         tmp.set(c.x, TOP + 0.03, c.z); const fuerte = tipo === 'molino' ? 1.5 : tipo === 'puente' ? 1.25 : 1;
         chOro.explotar(tmp, tmp2.set(0, 1.5 * fuerte, 0), 0.3, 1.5 * fuerte, 0.9); if (fuerte > 1) chBlanca.explotar(tmp, tmp2.set(0, 2, 0), 0.3, 1.8, 0.8);
@@ -681,6 +843,7 @@
     view.update = function (dt) {
       tt += dt;
       molino.rotation.y = -MOL.w * tt;
+      if (gente) { gente.update(dt); if (genteT > 0 && (genteT -= dt) <= 0) gente.reposo(); }
       halo.material.opacity = 0.55 + 0.05 * Math.sin(tt * 9) * Math.sin(tt * 2.3);
       /* el vuelo: la misma simulación, reproducida punto por punto */
       if (vuelo) {
@@ -689,13 +852,19 @@
         a.m.position.set(P[i * 3] + (P[j * 3] - P[i * 3]) * u, P[i * 3 + 1] + (P[j * 3 + 1] - P[i * 3 + 1]) * u, P[i * 3 + 2] + (P[j * 3 + 2] - P[i * 3 + 2]) * u);
         if (vuelo.t < 0.1) a.m.position.lerp(a.de, 1 - vuelo.t / 0.1);
         const alto = a.m.position.y < TOP - 0.03 ? clamp((a.m.position.y - AT) / 0.1, 0, 1) : clamp((a.m.position.y - TOP - AT) / 0.1, 0, 1);
-        a.m.rotation.set((0.35 + 0.3 * Math.sin(vuelo.t * 17 + vuelo.giro)) * alto, vuelo.giro + vuelo.t * 14, 0.3 * Math.cos(vuelo.t * 13) * alto);
-        while (vuelo.evi < s.ev.length && s.ev[vuelo.evi].k <= fi) sonar(s.ev[vuelo.evi++]);
+        /* en el aire da vueltas; cuando pega en la mesa o en el piso rebota ladeada y se asienta bamboleándose cada vez más rápido,
+           como una moneda (el borde bajo siempre tocando la tabla). Es solo la imagen: la jugada es la misma simulación. */
+        while (vuelo.evi < s.ev.length && s.ev[vuelo.evi].k <= fi) { const ev = s.ev[vuelo.evi++]; sonar(ev); if (ev.tipo === 'cae' || ev.tipo === 'salto' || ev.tipo === 'piso') { vuelo.tilt = Math.min(0.55, 0.14 + (ev.f || 1) * 0.11); vuelo.spin *= 0.6; } }
+        if (alto < 0.6) { vuelo.spin *= Math.exp(-dt * 2.4); vuelo.tilt *= Math.exp(-dt * 2.6); }
+        vuelo.yaw += vuelo.spin * dt; vuelo.ph += dt * (10 + 30 * (1 - vuelo.tilt / 0.55));
+        const suelo = 1 - alto, w = vuelo.tilt * suelo;
+        a.m.rotation.set((0.35 + 0.3 * Math.sin(vuelo.t * 17 + vuelo.giro)) * alto + w * Math.cos(vuelo.ph), vuelo.giro + vuelo.yaw, 0.3 * Math.cos(vuelo.t * 13) * alto + w * Math.sin(vuelo.ph));
+        a.m.position.y += Math.sin(w) * AR * 0.95;
         if (fi >= n - 1) {
           const cb = vuelo.cb, r = { casilla: s.casilla, puntos: s.puntos, tipo: s.tipo, por: s.por };
           zoomObj = 0;
           if (s.casilla) { ultima = cas(s.casilla); a.est = 'hunde'; a.t = 0; a.de.copy(a.m.position); a.cb = cb; a.r = r; OJ.snd.tronera(); }
-          else { a.est = s.tipo === 'mesa' ? 'mesa' : 'piso'; a.m.rotation.set(0, vuelo.giro, 0); vuelo = null; if (cb) cb(r); }
+          else { a.est = s.tipo === 'mesa' ? 'mesa' : 'piso'; a.wob = { tilt: Math.max(vuelo.tilt, 0.12), ph: vuelo.ph, yaw: vuelo.giro + vuelo.yaw, spin: vuelo.spin, y: a.m.position.y - Math.sin(vuelo.tilt) * AR * 0.95 }; vuelo = null; if (cb) cb(r); }
           if (s.casilla) vuelo = null;
         }
       }
@@ -707,6 +876,10 @@
           else { const c = cas(a.r.casilla); a.m.position.set(a.de.x + (c.x - a.de.x) * Math.min(1, u * 2), a.de.y - 0.1 * u * u, a.de.z + (c.z - a.de.z) * Math.min(1, u * 2)); a.m.rotation.x = u * 1.1; }
           a.m.scale.setScalar(1 - 0.35 * u);
           if (u >= 1) { a.est = 'libre'; a.m.visible = false; const cb = a.cb, r = a.r; a.cb = a.r = null; if (cb) cb(r); }
+        } else if ((a.est === 'mesa' || a.est === 'piso') && a.wob) {      // se termina de asentar
+          const q = a.wob; q.tilt *= Math.exp(-dt * 3.2); q.spin *= Math.exp(-dt * 3); q.yaw += q.spin * dt; q.ph += dt * (12 + 34 * (1 - Math.min(1, q.tilt / 0.55)));
+          a.m.rotation.set(q.tilt * Math.cos(q.ph), q.yaw, q.tilt * Math.sin(q.ph)); a.m.position.y = q.y + Math.sin(q.tilt) * AR * 0.95;
+          if (q.tilt < 0.003) { a.m.rotation.set(0, q.yaw, 0); a.m.position.y = q.y; a.wob = null; if (OJ.snd.argolla && q.ph) OJ.snd.argolla(0.15); }
         } else if (a.est === 'recoge') {
           recogiendo = true; a.t += dt / 0.45;
           if (a.t > 0) { const u = Math.min(a.t, 1); a.m.position.lerpVectors(a.de, tmp.set(0.3, 1.1, 2.3), suave(u)); a.m.position.y += Math.sin(u * Math.PI) * 0.35; a.m.rotation.x = u * 5; a.m.scale.setScalar(1 - 0.5 * u); if (u >= 1) { a.est = 'libre'; a.m.visible = false; } }
@@ -765,7 +938,7 @@
       tmp.copy(LK).lerp(FR, zoom * 0.75); cam.lookAt(tmp);
       if (cam.fov !== cam.userData.fov) { cam.fov = cam.userData.fov; cam.updateProjectionMatrix(); }
     };
-    view.dispose = function () { vivas.muerto = true; vivas.forEach(t => t.dispose()); sueltos.forEach(m => m.dispose()); [relieveT, brillaRT, tuboT].forEach(t => { if (t) t.dispose(); }); if (foco.shadow.map) foco.shadow.map.dispose(); conf.dispose(); OJ.liberar(scene); };
+    view.dispose = function () { if (gente) gente.dispose(); vivas.muerto = true; vivas.forEach(t => t.dispose()); sueltos.forEach(m => m.dispose()); [relieveT, brillaRT, tuboT].forEach(t => { if (t) t.dispose(); }); if (foco.shadow.map) foco.shadow.map.dispose(); conf.dispose(); OJ.liberar(scene); };
     view.update(0);
     return view;
   };
