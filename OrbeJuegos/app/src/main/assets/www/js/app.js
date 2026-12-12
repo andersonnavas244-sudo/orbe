@@ -343,6 +343,8 @@
     OJ.prog.diario();
     const s = document.getElementById('splash'); s.classList.add('fuera'); setTimeout(() => s.remove(), 600);
     window.__listo = true;
+    // los personajes realistas pesan: se cargan desde el menú, en segundo plano, para que al entrar al tejo o al bolo ya estén
+    setTimeout(() => { try { if (OJ.Gente) OJ.Gente.cargar(['jugador_hombre', 'jugador_mujer', 'david', 'joe', 'josh', 'kate', 'louise', 'leonard'], ['quieto', 'lanzar', 'saludar', 'samba', 'hiphop', 'dance', 'capoeira']); } catch (e) { /* */ } }, 2500);
   }
   const fuentes = document.fonts ? Promise.all([document.fonts.load('800 60px "Baloo 2"'), document.fonts.load('900 20px Nunito')]) : Promise.resolve();
   Promise.race([fuentes, new Promise(r => setTimeout(r, 1800))]).catch(() => { }).then(arrancar);

@@ -703,6 +703,8 @@
       else { rj.j = [null, null]; G2.lista.forEach(p => { if (p.def.jug != null) p.g.visible = false; }); }
     });
     game.gente = gente; game.real = rj;
+    // el jugador hecho por código solo aparece si el realista no carga (así no se ve el muñeco mientras carga)
+    if (gente.promesa && !OJ.Q.has('sinGente')) { procJ.forEach(o => { o.visible = false; }); gente.promesa.then(ok => { if (!ok || !rj.j[0]) procJ.forEach(o => { o.visible = true; }); }); }
     /* Mide la animación de lanzar: cuándo la mano está más atrás (el impulso) y cuándo sale disparada hacia adelante (suelta) */
     function medirLanzar(p) {
       const h = hueso(p, 'RightHand'); if (!h || !p.hacer('lanzar', { vueltas: 1, mezcla: 0 })) return null;

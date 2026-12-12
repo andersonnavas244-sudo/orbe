@@ -59,8 +59,6 @@
   OJ.Gente = {
     BAILES,
     cargar(nombres, anims) {
-      // la pose «quieto» (de pie en guardia) se ve rígida: en reposo se usa «hablar», de pie conversando, si está
-      anims = (anims || []).slice(); if (anims.indexOf('quieto') >= 0 && anims.indexOf('hablar') < 0) anims.push('hablar');
       return Promise.all([].concat((nombres || []).map(cargarModelo), (anims || []).map(cargarAnim)));
     },
     hay(nombre) { return !!modelos[nombre]; },
@@ -88,7 +86,7 @@
       const p = {
         g, cuerpo, mixer,
         hacer(clave, o) {
-          o = o || {}; if (clave === 'quieto' && clips.hablar && !o.guardia) clave = 'hablar';
+          o = o || {};
           const c = propios[clave] || (clips[clave] && (propios[clave] = soloMisHuesos(clips[clave]))); if (!c) return false;
           const a = mixer.clipAction(c);
           a.reset(); a.setLoop(o.vueltas === 1 ? THREE.LoopOnce : THREE.LoopRepeat, o.vueltas || Infinity);
