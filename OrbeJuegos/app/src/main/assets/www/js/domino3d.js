@@ -131,13 +131,22 @@
     }
   };
 
+  /* Material con textura fotográfica (img/tex) y repetición ajustable; si el ayudante no existe, cae al material de respaldo. */
+  function foto(nombre, rx, ry, o, respaldo) {
+    if (!OJ.matFoto) return respaldo();
+    const m = OJ.matFoto(nombre, rx, Object.assign({ repY: ry }, o)); if (o && o.env != null) m.envMapIntensity = o.env;
+    if (o && o.vertexColors) m.vertexColors = true; return m;
+  }
+  function repetir(m, rx, ry) { ['map', 'normalMap', 'roughnessMap', 'aoMap', 'bumpMap'].forEach(k => { if (m[k]) m[k].repeat.set(rx, ry); }); }
+  const fis = o => new THREE.MeshPhysicalMaterial(o);
+
   OJ.Domino3D = function (opt) {
     opt = Object.assign({ jugadores: 2 }, opt);
     const NJ = opt.jugadores === 4 ? 4 : 2;
     const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(FOV, (OJ.W || 9) / (OJ.H || 16), 6, 90);
     const view = { scene, cam, exposure: 1.1, nombre: 'domino' };
     scene.add(cam); OJ.semilla(47);
-    scene.background = new THREE.Color(0x040b07);
+    scene.background = new THREE.Color(0x0b0704);
     const camBase = V(0, Math.cos(INCL) * DIST, Math.sin(INCL) * DIST);
     const propios = [], guarda = o => { propios.push(o); return o; };       // lo que hay que soltar a mano al salir
     /* fracciones de la pantalla donde va cada cosa */
@@ -145,25 +154,31 @@
     const L = { zona: { x0: -4, x1: 4, x1p: 3, z0: -3, z1: 3, cx: 0 }, escMax: 1, mano: {}, riv: [], pozo: V(0, 0, 0), pozoEsc: 0.6, visW: 11, zArr: -10, zAb: 10 };
 
     /* ---------------- luz y ambiente ---------------- */
-    scene.add(new THREE.HemisphereLight(0xfff2dc, 0x1a2a20, 0.5));
-    const lamp = new THREE.DirectionalLight(0xffebc8, 1.15); lamp.position.set(-17, 27, -13); lamp.castShadow = true; lamp.shadow.mapSize.set(2048, 2048);
-    Object.assign(lamp.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 6, far: 66 }); lamp.shadow.bias = -0.0004; lamp.shadow.normalBias = 0.015; scene.add(lamp);
-    OJ.entorno(scene, '#4a3d2e', '#0a0f0c', [{ p: [-5, 44, -8], w: 30, h: 30, c: 0xfff0d6, f: 4.5 }, { p: [34, 14, 22], w: 22, h: 14, c: 0xc4d8ff, f: 1.1 }, { p: [-34, 12, 10], w: 18, h: 12, c: 0xffd9a0, f: 0.9 }]);
+    /* tarde en el patio: sol cálido que entra de lado (la única luz con sombras), cielo que rellena y rebote de la pared */
+    scene.add(new THREE.HemisphereLight(0xfff0d8, 0x2a1a0e, 0.42));
+    const lamp = new THREE.DirectionalLight(0xffe2b4, 1.35); lamp.position.set(-17, 27, -13); lamp.castShadow = true; lamp.shadow.mapSize.set(2048, 2048);
+    Object.assign(lamp.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 6, far: 66 }); lamp.shadow.bias = -0.0004; lamp.shadow.normalBias = 0.015; lamp.shadow.radius = 3; scene.add(lamp);
+    const relleno = new THREE.DirectionalLight(0xc8dcff, 0.32); relleno.position.set(20, 14, 18); scene.add(relleno);
+    OJ.entorno(scene, '#5a4a38', '#120c07', [{ p: [-5, 44, -8], w: 30, h: 30, c: 0xfff0d6, f: 4.5 }, { p: [34, 14, 22], w: 26, h: 14, c: 0xc4d8ff, f: 1.4 }, { p: [-34, 12, 10], w: 18, h: 12, c: 0xffd9a0, f: 1.2 }, { p: [0, 8, 40], w: 40, h: 6, c: 0xfff6e8, f: 2 }]);
 
     /* ---------------- mesa: paño con viñeta, baranda arriba y repisa abajo ---------------- */
-    const panoT = tex(512, 512, pintaPano, 4, 4);
+    /* mesa de barrio: tablero de madera real (veta, nudos y desgaste de foto); si falta la foto queda el paño de antes */
+    let panoT = null;
     const panoG = new THREE.PlaneGeometry(1, 1, 40, 40).rotateX(-Math.PI / 2);
     {
       const p = panoG.attributes.position, c = new Float32Array(p.count * 3);
       for (let i = 0; i < p.count; i++) {   // luz de lámpara: claro y cálido al centro, oscuro hacia las orillas
         const r = Math.hypot(p.getX(i) * 2.25, (p.getZ(i) + 0.01) * 2.25), f = 1.02 - 0.74 * suave(0.12, 1.05, r);
-        c[i * 3] = f * 1.0; c[i * 3 + 1] = f * 0.99; c[i * 3 + 2] = f * 0.9;
+        c[i * 3] = f * 1.0; c[i * 3 + 1] = f * 0.96; c[i * 3 + 2] = f * 0.88;
       }
       panoG.setAttribute('color', new THREE.BufferAttribute(c, 3));
     }
-    const pano = new THREE.Mesh(panoG, std({ map: panoT, roughness: 1, metalness: 0, envMapIntensity: 0.12, vertexColors: true })); pano.receiveShadow = true; scene.add(pano);
-    const maderaT = tex(512, 512, pintaMadera, 8, 2.4);
-    const maderaM = std({ map: maderaT, roughness: 0.4, metalness: 0, envMapIntensity: 0.26 });
+    const panoM = foto('wood_table_worn', 4, 4, { roughness: 0.9, normalScale: 0.9, color: 0xf4e6d6, env: 0.3, vertexColors: true },
+      () => { panoT = tex(512, 512, pintaPano, 4, 4); return std({ map: panoT, roughness: 1, metalness: 0, envMapIntensity: 0.12, vertexColors: true }); });
+    const pano = new THREE.Mesh(panoG, panoM); pano.receiveShadow = true; scene.add(pano);
+    /* repisa y baranda: cerezo lacado de verdad, con capa de barniz que brilla */
+    const maderaM = foto('lacquered_cherry_wood', 8, 2.4, { fisico: true, clearcoat: 0.45, clearcoatRoughness: 0.32, roughness: 0.6, normalScale: 0.7, color: 0xb08070, env: 0.2 },
+      () => std({ map: tex(512, 512, pintaMadera, 8, 2.4), roughness: 0.4, metalness: 0, envMapIntensity: 0.26 }));
     const tablaG = cajaSuave(48, REPISA, 12, 0.16);
     const repisa = new THREE.Mesh(tablaG, maderaM); repisa.castShadow = true; repisa.receiveShadow = true; scene.add(repisa);
     const baranda = new THREE.Mesh(tablaG, maderaM); baranda.castShadow = true; baranda.receiveShadow = true; scene.add(baranda);
@@ -182,14 +197,16 @@
     const G = cajaSuave(1, GROS, 2, RADIO);
     const GP = new THREE.PlaneGeometry(1.6, 256 / 208 * 2).rotateX(-Math.PI / 2);         // plano de halos y sombras: la ficha ocupa el centro
     const domSk = OJ.prog && OJ.prog.estilo('domino.fichas'), tinte = domSk && domSk.id !== 'marfil' ? new THREE.Color(domSk.color).lerp(new THREE.Color(0xffffff), 0.25) : null;      // fichas de la tienda
-    const marfil = std({ color: (domSk && domSk.color) || 0xf1e9d5, roughness: domSk && domSk.metal ? 0.25 : 0.3, metalness: domSk && domSk.metal ? 0.6 : 0, envMapIntensity: domSk && domSk.metal ? 1.2 : 0.6 });
+    /* resina color marfil con canto pulido: capa transparente (clearcoat) que da el reflejo nítido del canto y un leve brillo de la luz que la atraviesa */
+    const marfil = fis({ color: (domSk && domSk.color) || 0xf0e6cf, roughness: domSk && domSk.metal ? 0.25 : 0.36, metalness: domSk && domSk.metal ? 0.6 : 0, envMapIntensity: domSk && domSk.metal ? 1.2 : 0.6,
+      clearcoat: 1, clearcoatRoughness: 0.1, emissive: 0x2a1e0c, emissiveIntensity: domSk && domSk.metal ? 0 : 0.12 });
     const marfilG = guarda(std({ color: 0x6a6865, roughness: 0.7, metalness: 0, envMapIntensity: 0.1 }));
-    const dorsoT = tex(256, 512, pintaDorso), dorsoM = std({ map: dorsoT, bumpMap: dorsoT, bumpScale: 0.012, roughness: 0.4, metalness: 0, envMapIntensity: 0.2 });
+    const dorsoT = tex(256, 512, pintaDorso), dorsoM = fis({ map: dorsoT, bumpMap: dorsoT, bumpScale: 0.012, roughness: 0.42, metalness: 0, envMapIntensity: 0.22, clearcoat: 0.4, clearcoatRoughness: 0.22 });
     const matsDorso = [marfil, marfil, marfil, dorsoM, marfil, marfil];
     const caras = {}, matsN = {}, matsG = {};
     function mats(f, gris) {              // un material por cara de ficha, en caché (y su versión gris para las que no se pueden jugar)
       const k = f[0] + '-' + f[1];
-      if (!caras[k]) { caras[k] = guarda(tex(256, 512, pintaCara(f[0], f[1]))); matsN[k] = [marfil, marfil, guarda(std(Object.assign({ map: caras[k], bumpMap: caras[k], bumpScale: 0.022, roughness: 0.4, metalness: 0, envMapIntensity: 0.16 }, tinte ? { color: tinte } : {}))), dorsoM, marfil, marfil]; }
+      if (!caras[k]) { caras[k] = guarda(tex(256, 512, pintaCara(f[0], f[1]))); matsN[k] = [marfil, marfil, guarda(fis(Object.assign({ map: caras[k], bumpMap: caras[k], bumpScale: 0.022, roughness: 0.42, metalness: 0, envMapIntensity: 0.3, clearcoat: 0.7, clearcoatRoughness: 0.12 }, tinte ? { color: tinte } : {}))), dorsoM, marfil, marfil]; }
       if (gris && !matsG[k]) matsG[k] = [marfilG, marfilG, guarda(std({ map: caras[k], bumpMap: caras[k], bumpScale: 0.022, color: 0x6f6d6a, roughness: 0.7, metalness: 0, envMapIntensity: 0.05 })), dorsoM, marfilG, marfilG];
       return gris ? matsG[k] : matsN[k];
     }
@@ -203,7 +220,7 @@
     const sombraM = new THREE.MeshBasicMaterial({ map: sombraT, transparent: true, opacity: 0.62, depthWrite: false, side: THREE.DoubleSide });
     const brillo = (t, color, op) => new THREE.MeshBasicMaterial({ map: t, color, transparent: true, opacity: op, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
     const brilloManoM = guarda(brillo(aroT, 0xffc84a, 0.8));
-    [panoG, tablaG, fileteG, filete3G, GQ, G, GP, marfil, dorsoT, dorsoM, sombraT, aroT, luzT, sombraM, bordeM, maderaM, oroM].forEach(guarda);
+    [panoG, panoM, tablaG, fileteG, filete3G, GQ, G, GP, marfil, dorsoT, dorsoM, sombraT, aroT, luzT, sombraM, bordeM, maderaM, oroM].forEach(guarda);
     /* ficha tumbada: eje largo en z local, mitad "a" hacia -z y "b" hacia +z, cara hacia +y; bocaAbajo = con el dorso a la vista */
     function nuevaFicha(f, bocaAbajo) {
       const m = new THREE.Mesh(G, f ? mats(f, false) : matsDorso); m.castShadow = true; m.receiveShadow = true;
@@ -226,7 +243,7 @@
       cam.position.copy(camBase); cam.up.set(0, 0, -1); cam.lookAt(0, 0, 0); cam.updateMatrixWorld(true);
       const e0 = P(0, 0), e1 = P(1, 0), e2 = P(0, 1), e3 = P(1, 1), mx = Math.max(Math.abs(e0.x), Math.abs(e1.x), Math.abs(e2.x), Math.abs(e3.x));
       L.visW = P(1, 0.5).x - P(0, 0.5).x; L.zArr = e0.z; L.zAb = e2.z;
-      pano.scale.set(mx * 2.5, 1, (e2.z - e0.z) * 1.25); pano.position.set(0, 0, (e0.z + e2.z) / 2); panoT.repeat.set(pano.scale.x / 3.1, pano.scale.z / 3.1);
+      pano.scale.set(mx * 2.5, 1, (e2.z - e0.z) * 1.25); pano.position.set(0, 0, (e0.z + e2.z) / 2); if (panoT) panoT.repeat.set(pano.scale.x / 3.1, pano.scale.z / 3.1); else repetir(panoM, pano.scale.x / 7.5, pano.scale.z / 7.5);
       const zr = P(0.5, F.repisa, REPISA).z, zb = P(0.5, F.baranda, REPISA).z;
       repisa.position.set(0, REPISA / 2, zr + 6); baranda.position.set(0, REPISA / 2, zb - 6);
       filete1.position.set(0, REPISA, zr + 0.3); filete2.position.set(0, REPISA, zb - 0.3); filete3.position.set(0, REPISA, zr + 0.5); filete4.position.set(0, REPISA, zb - 0.5);

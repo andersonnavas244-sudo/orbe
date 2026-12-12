@@ -120,10 +120,24 @@
   const surco = (g, w, h, y, a) => { g.fillStyle = 'rgba(52,24,6,' + (a || .6) + ')'; g.fillRect(0, h * y - 2, w, 4); g.fillStyle = 'rgba(255,232,190,.35)'; g.fillRect(0, h * y + 2, w, 1.5); };      // raya que deja la gubia en el torno
   const poros = (g, w, h, n) => { const rnd = OJ.rnd; for (let k = 0; k < n; k++) { g.fillStyle = 'rgba(60,28,6,' + (0.1 + rnd() * 0.2).toFixed(3) + ')'; g.fillRect(rnd() * w, rnd() * h, 1, 3 + rnd() * 9); } };
 
+  /* Fotos reales (img/tex, CC0) pintadas dentro de una textura de lienzo: la veta de verdad debajo de la pintura y las rayas del torno. */
+  function fotoEnLienzo(t, nombre, w, h, tile, despues, tono) {
+    const img = new Image();
+    img.onload = () => {
+      const c = t.image; if (!c || !c.getContext) return; const g = c.getContext('2d');
+      g.setTransform(c.width / w, 0, 0, c.height / h, 0, 0);
+      for (let x = 0; x < w; x += tile) for (let y = 0; y < h; y += tile) g.drawImage(img, x, y, tile, tile);
+      if (tono) { g.fillStyle = tono; g.fillRect(0, 0, w, h); }
+      if (despues) despues(g, w, h); t.needsUpdate = true;
+    };
+    img.src = 'img/tex/' + nombre + '_diff.jpg';
+  }
+  /* geometría plana con las coordenadas de textura en metros / tile (así un solo material sirve para paredes de cualquier tamaño) */
+  function planoM(w, h, tile, tileY) { const g = new THREE.PlaneGeometry(w, h), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * w / tile, uv.getY(i) * h / (tileY || tile)); return g; }
+
   /* Diseños de la coca: dibujo de la textura (arriba del lienzo = el lado de la pita; abajo = la boca) y material */
   const DIS = {
-    madera: { metal: 0, rough: 0.42, env: 0.8, dib(g, w, h) {
-      veta(g, w, h, '#c38a50', 220); poros(g, w, h, 1400);
+    madera: { metal: 0, rough: 0.42, env: 0.8, foto: 'rosewood_veneer1', dib(g, w, h) { veta(g, w, h, '#c38a50', 220); poros(g, w, h, 1400); DIS.madera.adornos(g, w, h); }, adornos(g, w, h) {
       banda(g, w, h, .22, .3, '#b3261e'); banda(g, w, h, .3, .335, '#f2b705'); banda(g, w, h, .56, .59, '#f2b705'); banda(g, w, h, .59, .67, '#1f6b47'); banda(g, w, h, .9, 1, '#7a4a22');
       for (let k = 0; k < 16; k++) { g.fillStyle = '#f7e3a0'; g.beginPath(); g.arc((k + .5) * w / 16, h * .26, w * .0075, 0, TAU); g.fill(); g.fillStyle = '#f2d06a'; g.beginPath(); const x = (k + .5) * w / 16, y = h * .63, q = w * .011; g.moveTo(x, y - q * 1.5); g.lineTo(x + q, y); g.lineTo(x, y + q * 1.5); g.lineTo(x - q, y); g.fill(); }
       [.215, .338, .445, .555, .675, .79, .895].forEach(y => surco(g, w, h, y));
@@ -151,7 +165,7 @@
     opt = Object.assign({}, opt);
     const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(46, 1, 0.1, 40);
     const view = { scene, cam, exposure: 1.05, nombre: 'coca' };
-    const rnd = OJ.rnd, lam = o => new THREE.MeshLambertMaterial(o);
+    const rnd = OJ.rnd, lam = o => new THREE.MeshLambertMaterial(o), CON_FOTO = !!OJ.matFoto && !opt.sinFotos;
     OJ.semilla(41);
 
     /* ---------------- la plaza (telón pintado, dibujo propio) ---------------- */
@@ -162,6 +176,7 @@
       const sol = g.createRadialGradient(w * .78, h * .16, 0, w * .78, h * .16, h * .4); sol.addColorStop(0, 'rgba(255,250,215,.95)'); sol.addColorStop(.12, 'rgba(255,244,190,.5)'); sol.addColorStop(1, 'rgba(255,240,180,0)'); g.fillStyle = sol; g.fillRect(0, 0, w, h);
       for (let k = 0; k < 9; k++) { const x = rnd() * w, y = h * (.06 + rnd() * .26), s = 60 + rnd() * 90; g.fillStyle = 'rgba(255,255,255,.8)'; for (let j = 0; j < 6; j++) { g.beginPath(); g.ellipse(x + (j - 2.5) * s * .45, y + Math.sin(j * 1.9) * s * .12, s * (.42 + rnd() * .25), s * (.22 + rnd() * .12), 0, 0, TAU); g.fill(); } }
       [['#7fa6b8', .5, 130], ['#5f8f84', .55, 100], ['#4a7d5a', .6, 70]].forEach((m, q) => { g.fillStyle = m[0]; g.beginPath(); g.moveTo(0, h); for (let x = 0; x <= w; x += 16) g.lineTo(x, h * m[1] - Math.sin(x * .0031 + q * 2.1) * m[2] - Math.sin(x * .0093 + q) * m[2] * .35 - Math.sin(x * .021 + q * 4) * 10); g.lineTo(w, h); g.fill(); });
+      if (CON_FOTO) { g.fillStyle = 'rgba(255,248,225,.1)'; g.fillRect(0, 0, w, h); return; }      // el pueblo de adelante es 3D (paredes y teja de foto)
       /* casas de pueblo */
       const base = h * .76, cols = ['#fbf6ea', '#f6e3b0', '#f3c9c0', '#fbf6ea', '#cfe6e0', '#fbf6ea', '#f8d98a'], zoc = ['#1f6b47', '#b3261e', '#1e56c9', '#d98a12', '#7a2a6a', '#1f6b47', '#b3261e'];
       let x = -40, k = 0;
@@ -201,7 +216,56 @@
       { const lz = g.createRadialGradient(w * .62, h * .93, 0, w * .62, h * .93, w * .42); lz.addColorStop(0, 'rgba(255,240,200,.3)'); lz.addColorStop(1, 'rgba(255,240,200,0)'); g.fillStyle = lz; g.fillRect(0, base, w, h - base); }      // el sol en las baldosas
       g.fillStyle = 'rgba(255,248,225,.13)'; g.fillRect(0, 0, w, h);      // bruma: el fondo queda suave para que resalte la coca
     });
-    const telon = mesh(scene, new THREE.PlaneGeometry(10, 7.5), new THREE.MeshBasicMaterial({ map: telonT, toneMapped: false }), V(0, 1.75, -5.2), false);
+    const telon = CON_FOTO ? mesh(scene, new THREE.PlaneGeometry(30, 22.5), new THREE.MeshBasicMaterial({ map: telonT, toneMapped: false, fog: false }), V(0, 6.9, -16), false)
+      : mesh(scene, new THREE.PlaneGeometry(10, 7.5), new THREE.MeshBasicMaterial({ map: telonT, toneMapped: false }), V(0, 1.75, -5.2), false);
+    /* El pueblo: una cuadra de casas coloniales en 3D con pañete, zócalo pintado, puertas y balcones de madera y alero de teja de barro,
+       sobre una plaza de baldosa. Todo con texturas fotográficas; la bruma lo aleja un poco para que resalte la coca. */
+    function pueblo() {
+      scene.fog = new THREE.Fog(0xd6e6ee, 6, 38);
+      const ZP = -11;
+      const piso = OJ.matFoto('terracotta_floor_tiles', 1, { roughness: 1, normalScale: 1, color: 0xe8d8c8 }); piso.envMapIntensity = .3;
+      mesh(scene, planoM(44, 16, 1.4).rotateX(-Math.PI / 2), piso, V(0, 0, ZP + 8), false).receiveShadow = true;
+      const pan = OJ.matFoto('plastered_wall_02', 1, { roughness: 1, normalScale: 1.2 }); pan.envMapIntensity = .25;
+      const teja = OJ.matFoto('clay_roof_tiles', 1, { roughness: 1, normalScale: 1.3, color: 0xf0d8c8 }); teja.envMapIntensity = .25; teja.side = THREE.DoubleSide;
+      const tabla = OJ.matFoto('blue_painted_planks', 1, { roughness: 1, normalScale: 1 }); tabla.envMapIntensity = .2;
+      const oscuroM = std({ color: lin(0x2a1a10), roughness: 0.9, metalness: 0, envMapIntensity: 0.1 });
+      const vidrioM = std({ color: lin(0x1d2a33), roughness: 0.15, metalness: 0, envMapIntensity: 1.2 });
+      const sombraT = tex(8, 64, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(40,24,10,.62)'); gr.addColorStop(.5, 'rgba(40,24,10,.22)'); gr.addColorStop(1, 'rgba(40,24,10,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
+      const sombraM = new THREE.MeshBasicMaterial({ map: sombraT, transparent: true, depthWrite: false });
+      const PARED = [0xfbf4e6, 0xf4d98a, 0xf2c4b4, 0xfbf4e6, 0xcfe4dc, 0xf6e9c8, 0xfbf4e6], ZOC = [0x1f6b47, 0xb3261e, 0x1e56c9, 0xd98a12, 0x7a2a6a, 0x1f6b47, 0xb3261e], PUERTA = [0x2f7d5a, 0x9a2a1e, 0x2a5aa8, 0x6a4020, 0x2f7d5a, 0x3a3aa0, 0x9a2a1e];
+      const pintura = {};      // materiales pintados: comparten la foto del pañete o de la tabla, cambian el color
+      const pinta = (base, c) => pintura[base.uuid + c] || (pintura[base.uuid + c] = (() => { const m = base.clone(); m.color = lin(c); return m; })());
+      let x = -12.5, k = 0;
+      while (x < 12.5) {
+        const W = 2.5 + rnd() * 1.1, H = 2.9 + rnd() * 0.7, cx = x + W / 2, c = k % PARED.length, dos = W > 3.1;
+        const casa = new THREE.Group(); casa.position.set(cx, 0, ZP - (k % 2) * 0.25); scene.add(casa);
+        mesh(casa, planoM(W, H, 2.2), pinta(pan, PARED[c]), V(0, H / 2, 0), false);
+        mesh(casa, planoM(W, 0.85, 2.2), pinta(pan, ZOC[c]), V(0, 0.425, 0.012), false);      // zócalo
+        mesh(casa, new THREE.PlaneGeometry(W, 1.1), sombraM, V(0, H - 0.55, 0.02), false);      // sombra del alero
+        /* alero de teja: baja hacia la calle; debajo, los canecillos de madera */
+        const aleroG = planoM(W + 0.4, 1.5, 0.9, 0.9).rotateX(-Math.PI / 2 + 0.5);
+        mesh(casa, aleroG, teja, V(0, H + 0.33, 0.48), false);
+        for (let j = 0; j <= Math.floor(W / 0.45); j++) mesh(casa, new THREE.BoxGeometry(0.07, 0.07, 0.55), oscuroM, V(-W / 2 + 0.15 + j * 0.45, H - 0.03, 0.27), false);
+        /* puerta de tablas pintadas, con marco */
+        const px = -W / 2 + 0.85, pc = PUERTA[k % PUERTA.length];
+        mesh(casa, new THREE.BoxGeometry(1.12, 2.22, 0.06), pinta(pan, ZOC[c]), V(px, 1.11, 0.02), false);
+        mesh(casa, planoM(0.96, 2.08, 1.2), pinta(tabla, pc), V(px, 1.05, 0.055), false);
+        /* ventanas con balcón de barrotes */
+        const nv = dos ? 2 : 1;
+        for (let j = 0; j < nv; j++) {
+          const vx = px + 1.05 + j * 0.95 + (dos ? 0 : 0.15);
+          if (vx + 0.45 > W / 2 - 0.1) break;
+          mesh(casa, new THREE.BoxGeometry(0.86, 1.22, 0.05), pinta(pan, ZOC[c]), V(vx, 1.7, 0.02), false);
+          mesh(casa, new THREE.PlaneGeometry(0.72, 1.08), vidrioM, V(vx, 1.7, 0.035), false);
+          mesh(casa, planoM(0.34, 1.08, 1.2), pinta(tabla, pc), V(vx - 0.19, 1.7, 0.06), false).rotation.y = 0.5;      // postigo abierto
+          mesh(casa, new THREE.BoxGeometry(0.98, 0.05, 0.22), oscuroM, V(vx, 1.12, 0.11), false);
+          mesh(casa, new THREE.BoxGeometry(0.98, 0.04, 0.04), oscuroM, V(vx, 1.56, 0.2), false);
+          for (let b = 0; b < 9; b++) mesh(casa, new THREE.BoxGeometry(0.022, 0.44, 0.022), oscuroM, V(vx - 0.44 + b * 0.11, 1.34, 0.2), false);
+          for (let b = 0; b < 3; b++) mesh(casa, new THREE.SphereGeometry(0.07, 10, 8), std({ color: lin([0xd8342a, 0xe85a9a, 0xf2b705][(b + k) % 3]), roughness: 0.8 }), V(vx - 0.28 + b * 0.28, 1.62, 0.2), false);      // matas florecidas
+        }
+        x += W; k++;
+      }
+    }
     /* banderines de fiesta */
     const BCOL = [0xf5cc10, 0x1e56c9, 0xcf142b, 0x2ecc71, 0xff8a1a, 0xffffff, 0xd83a8a].map(c => new THREE.Color(c));
     function cuerdaBanderines(x0, y0, x1, y1, z, n, caida) {
@@ -222,6 +286,7 @@
     solL.castShadow = true; solL.shadow.mapSize.set(1024, 1024); Object.assign(solL.shadow.camera, { left: -0.75, right: 0.75, top: 1.05, bottom: -0.85, near: 1, far: 8 }); solL.shadow.bias = -0.0004; solL.shadow.normalBias = 0.004; solL.shadow.radius = 2.2;
     const rell = new THREE.DirectionalLight(0xbcd8ff, 0.26); rell.position.set(-2.5, 1.2, 2); scene.add(rell);
     const lin = h => new THREE.Color(h).convertSRGBToLinear(), fisico = o => new THREE.MeshPhysicalMaterial(o);
+    if (CON_FOTO) pueblo();
 
     /* ---------------- el palo y la mano ---------------- */
     const palo = new THREE.Group(); palo.position.set(0, TY, 0); scene.add(palo);
@@ -232,7 +297,13 @@
       banda(g, w, h, .04, .1, '#b3261e'); banda(g, w, h, .1, .125, '#f2b705');
       banda(g, w, h, 5 / 15, 6 / 15, '#1f6b47'); banda(g, w, h, 9 / 15, 10 / 15, '#b3261e'); banda(g, w, h, 9.35 / 15, 9.65 / 15, '#f2b705');
       [.13, 3.9 / 15, 5 / 15, 6 / 15, 7.1 / 15, 7.9 / 15, 9 / 15, 10 / 15].forEach(y => surco(g, w, h, y, .7));
-    }), maderaM = fisico({ map: maderaT, roughness: 0.42, metalness: 0, envMapIntensity: 0.7, clearcoat: 0.9, clearcoatRoughness: 0.08 });
+    });
+    if (CON_FOTO) fotoEnLienzo(maderaT, 'rosewood_veneer1', 256, 512, 256, (g, w, h) => {      // veta real de la foto + las bandas pintadas y los surcos del torno
+      banda(g, w, h, .04, .1, '#b3261e'); banda(g, w, h, .1, .125, '#f2b705');
+      banda(g, w, h, 5 / 15, 6 / 15, '#1f6b47'); banda(g, w, h, 9 / 15, 10 / 15, '#b3261e'); banda(g, w, h, 9.35 / 15, 9.65 / 15, '#f2b705');
+      [.13, 3.9 / 15, 5 / 15, 6 / 15, 7.1 / 15, 7.9 / 15, 9 / 15, 10 / 15].forEach(y => surco(g, w, h, y, .7));
+    }, 'rgba(225,160,90,.22)');
+    const maderaM = fisico({ map: maderaT, roughness: 0.42, metalness: 0, envMapIntensity: 0.7, clearcoat: 0.9, clearcoatRoughness: 0.08 });
     mesh(palo, lat([[0, -0.275], [0.013, -0.275], [0.017, -0.265], [0.0175, -0.2], [0.016, -0.15], [0.019, -0.128], [0.019, -0.116], [0.0125, -0.108], [0.0125, -0.094], [0.019, -0.086], [0.0205, -0.074], [0.013, -0.068], [0.0115, -0.035], [0.0085, -0.006], [0.004, 0], [0, 0.0008]], 40), maderaM);
     /* la pita: cabuya torcida (la misma textura para el nudo, el amarre y la cuerda) */
     const pitaT = tex(64, 64, (g, w, h) => {
@@ -265,6 +336,10 @@
     OJ.semilla(19);
     const cocaT = tex(1024, 512, (g, w, h) => { dis.dib(g, w, h); });
     cocaT.wrapS = THREE.RepeatWrapping; cocaT.needsUpdate = true;
+    if (CON_FOTO && dis.foto) fotoEnLienzo(cocaT, dis.foto, 1024, 512, 512, (g, w, h) => {
+      dis.adornos(g, w, h);
+      const br = g.createLinearGradient(0, 0, 0, h); br.addColorStop(0, 'rgba(60,25,5,.22)'); br.addColorStop(.35, 'rgba(255,230,180,.06)'); br.addColorStop(1, 'rgba(60,25,5,.25)'); g.fillStyle = br; g.fillRect(0, 0, w, h);
+    }, 'rgba(225,160,90,.2)');
     const cocaM = fisico({ map: cocaT, roughness: dis.rough, metalness: dis.metal, envMapIntensity: dis.env, emissive: 0xffffff, emissiveMap: cocaT, emissiveIntensity: dis.luz || 0,
       clearcoat: dis.metal > 0.5 ? 0 : 0.9, clearcoatRoughness: 0.06 });      // laca: una capa de brillo nítido encima de la pintura
     const coca = new THREE.Group(); scene.add(coca);

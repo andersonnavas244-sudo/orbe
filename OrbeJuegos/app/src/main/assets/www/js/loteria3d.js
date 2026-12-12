@@ -42,6 +42,28 @@
   const suave = u => u * u * (3 - 2 * u), lerp = (a, b, t) => a + (b - a) * t;
   const rr = (g, x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
 
+  /* Relieve de cartón prensado (gris = altura) hecho píxel a píxel: grano, fibras recicladas y alguna motica.
+     Va como bumpMap del cartón y de los naipes: con la luz de lado se nota el material de verdad. */
+  function granoCarton(w, h, fino) {
+    const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'), im = g.createImageData(w, h), d = im.data;
+    for (let i = 0; i < w * h; i++) { const v = 128 + (Math.random() - .5) * (fino ? 50 : 80); d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = v; d[i * 4 + 3] = 255; }
+    g.putImageData(im, 0, 0); g.globalAlpha = .55; g.drawImage(c, 1, 0); g.drawImage(c, 0, 1); g.globalAlpha = 1;
+    g.lineWidth = 1; for (let k = 0; k < (fino ? 2400 : 2600); k++) { const x = Math.random() * w, y = Math.random() * h, a = Math.random() * 6.3, l = 3 + Math.random() * 12; g.strokeStyle = k % 2 ? 'rgba(255,255,255,.16)' : 'rgba(0,0,0,.16)'; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); }
+    if (!fino) for (let k = 0; k < 140; k++) { g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.arc(Math.random() * w, Math.random() * h, .6 + Math.random() * 1.6, 0, 6.3); g.fill(); }
+    const t = new THREE.CanvasTexture(c); t.anisotropy = OJ.aniso || 4; return t;
+  }
+
+  let fibraCv = null;
+  function fibraCarton() {                // cartón gris-crema prensado: grano píxel a píxel, fibras y moticas del reciclado (para multiplicar)
+    if (fibraCv) return fibraCv;
+    const c = fibraCv = document.createElement('canvas'); c.width = c.height = 384; const g = c.getContext('2d'), im = g.createImageData(384, 384), d = im.data;
+    for (let i = 0; i < d.length; i += 4) { const v = 226 + Math.random() * 29; d[i] = v; d[i + 1] = v - 3; d[i + 2] = v - 10; d[i + 3] = 255; }
+    g.putImageData(im, 0, 0); g.lineWidth = 0.8;
+    for (let k = 0; k < 700; k++) { const x = Math.random() * 384, y = Math.random() * 384, a = Math.random() * 6.3, l = 3 + Math.random() * 12; g.strokeStyle = k % 4 ? 'rgba(130,100,60,.2)' : 'rgba(90,90,110,.18)'; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(a + .8) * l * .5, y + Math.sin(a + .8) * l * .5, x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); }
+    for (let k = 0; k < 90; k++) { g.fillStyle = 'rgba(80,60,40,.35)'; g.beginPath(); g.arc(Math.random() * 384, Math.random() * 384, .5 + Math.random() * 1.2, 0, 6.3); g.fill(); }
+    return c;
+  }
+
   /* ============================ figuras (caja de −1 a 1) ============================ */
   function o(g, c, sw) { if (c) { g.fillStyle = c; g.fill(); } if (sw !== 0) { g.lineWidth = sw || .07; g.strokeStyle = TR; g.lineJoin = 'round'; g.lineCap = 'round'; g.stroke(); } }
   function ci(g, x, y, r, c, sw) { g.beginPath(); g.arc(x, y, r, 0, TAU); o(g, c, sw); }
@@ -146,11 +168,15 @@
         g.stroke();
       }
     }, 2, 2);
-    mesh(scene, plano(16, 16), std({ map: mesaT, roughness: .56, metalness: 0, envMapIntensity: .42 }), V(0, 0, 0), false).receiveShadow = true;
+    /* mesa de tablas de madera real (foto): veta, juntas y desgaste */
+    const mesaM = OJ.matFoto ? OJ.matFoto('wood_floor', 2.2, { roughness: 1.1, normalScale: 1.1, color: 0xf0dcc8 }) : std({ map: mesaT, roughness: .56, metalness: 0, envMapIntensity: .42 });
+    mesaM.envMapIntensity = .4; if (OJ.matFoto) mesaT.dispose();
+    mesh(scene, plano(16, 16), mesaM, V(0, 0, 0), false).receiveShadow = true;
     const vinT = tex(256, 256, (g, w) => { const gr = g.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2); gr.addColorStop(0, 'rgba(18,10,6,0)'); gr.addColorStop(.5, 'rgba(18,10,6,0)'); gr.addColorStop(.85, 'rgba(18,10,6,.8)'); gr.addColorStop(1, 'rgba(18,10,6,1)'); g.fillStyle = gr; g.fillRect(0, 0, w, w); });
     mesh(scene, plano(16.1, 16.1), new THREE.MeshBasicMaterial({ map: vinT, transparent: true, depthWrite: false }), V(0, 0.003, 0), false).renderOrder = 1;
-    scene.add(new THREE.HemisphereLight(0xfff0dc, 0x6a4a30, 0.36));
-    const sol = new THREE.DirectionalLight(0xfff2dc, 0.9); sol.position.set(-3, 8, -2.4); sol.target.position.set(0, 0, 0.2); sol.castShadow = true; sol.shadow.mapSize.set(1024, 1024);
+    scene.add(new THREE.HemisphereLight(0xfff0dc, 0x6a4a30, 0.3));
+    const relleno = new THREE.DirectionalLight(0xcfe0ff, 0.22); relleno.position.set(4, 5, 6); scene.add(relleno);      // luz fría de la puerta, sin sombras
+    const sol = new THREE.DirectionalLight(0xffeccc, 1.0); sol.position.set(-3, 8, -2.4); sol.target.position.set(0, 0, 0.2); sol.castShadow = true; sol.shadow.mapSize.set(1024, 1024);
     const sc = sol.shadow.camera; sc.left = -3.6; sc.right = 3.6; sc.top = 4.4; sc.bottom = -4.4; sc.near = 1; sc.far = 18; sol.shadow.bias = -0.0006; sol.shadow.normalBias = 0.01; sol.shadow.radius = 2.2;
     scene.add(sol); scene.add(sol.target);
 
@@ -162,7 +188,11 @@
       if (CT.tri) { g.fillStyle = '#f5cc10'; g.fillRect(0, 0, w, h); g.fillStyle = '#0c3b93'; g.fillRect(0, h * .5, w, h * .25); g.fillStyle = '#cf142b'; g.fillRect(0, h * .75, w, h * .25); }
       else if (CT.oro) { const gr = g.createLinearGradient(0, 0, w, h); ['#f6d77a', '#c8962a', '#ffe9a0', '#b8841c', '#f6d77a'].forEach((c, k) => gr.addColorStop(k / 4, c)); g.fillStyle = gr; g.fillRect(0, 0, w, h); }
       else { g.fillStyle = CT.fondo; g.fillRect(0, 0, w, h); }
-      if (!CT.neon && !CT.oro) for (let k = 0; k < 2600; k++) { g.fillStyle = 'rgba(90,60,20,' + (Math.random() * .06).toFixed(3) + ')'; g.fillRect(Math.random() * w, Math.random() * h, 2 + Math.random() * 5, 1.2); }
+      if (!CT.neon && !CT.oro) {         // cartón impreso: fibras, moticas del reciclado y manchas suaves de uso
+        for (let k = 0; k < 6000; k++) { g.fillStyle = 'rgba(90,60,20,' + (Math.random() * .07).toFixed(3) + ')'; g.save(); g.translate(Math.random() * w, Math.random() * h); g.rotate(Math.random() * 6.3); g.fillRect(0, 0, 2 + Math.random() * 7, 1); g.restore(); }
+        for (let k = 0; k < 260; k++) { g.fillStyle = k % 3 ? 'rgba(70,45,20,.22)' : 'rgba(255,255,255,.3)'; g.beginPath(); g.arc(Math.random() * w, Math.random() * h, .6 + Math.random() * 1.4, 0, TAU); g.fill(); }
+        for (let k = 0; k < 9; k++) { const x = Math.random() * w, y = Math.random() * h, r = 60 + Math.random() * 160, gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(140,100,50,.07)'); gr.addColorStop(1, 'rgba(140,100,50,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); }
+      }
       /* cabecera */
       rr(g, MG * u, MG * u * .7, w - 2 * MG * u, CAB * u * .86, 14); g.fillStyle = CT.cab; g.fill(); g.lineWidth = 4; g.strokeStyle = CT.linea; g.stroke();
       g.font = '800 ' + Math.round(CAB * u * .7) + 'px ' + FUENTE; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = CT.titulo;
@@ -181,11 +211,15 @@
         dibujar(g, f, x + s / 2, y + s * .44, s * .33);
         g.font = '800 ' + Math.round(s * .125) + 'px ' + FUENTE; g.fillStyle = CT.nombre; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(FIG[f][1], x + s / 2, y + s * .885);
       }
+      if (!CT.neon && !CT.oro) {         // la tinta queda sobre cartón de verdad: grano y fibras encima de todo el impreso
+        g.globalCompositeOperation = 'multiply'; g.fillStyle = g.createPattern(fibraCarton(), 'repeat'); g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'source-over';
+      }
     }
     const cartonT = tex(CTW, CTH, pintarCarton), cartonCv = cartonT.image;
     function repintar() { const g = cartonCv.getContext('2d'), k = cartonCv.width / CTW; g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, CTW, CTH); pintarCarton(g); cartonT.needsUpdate = true; }
-    const ladoM = std(CT.oro ? { color: 0xe8b84a, roughness: .25, metalness: 1, envMapIntensity: 1.4 } : { color: CT.neon ? 0x1a1a26 : 0xb89a6a, roughness: .9, metalness: 0 });
-    const topM = std({ map: cartonT, roughness: CT.oro ? .45 : .8, metalness: 0, envMapIntensity: CT.oro ? .8 : .35 });
+    const granoT = granoCarton(1024, 1024, false), granoF = granoCarton(1024, 1024, true); propios.push(granoT, granoF);
+    const ladoM = std(CT.oro ? { color: 0xe8b84a, roughness: .25, metalness: 1, envMapIntensity: 1.4 } : { color: CT.neon ? 0x1a1a26 : 0x9c8462, roughness: .95, metalness: 0, bumpMap: granoT, bumpScale: .02 });
+    const topM = std({ map: cartonT, bumpMap: CT.oro ? null : granoT, bumpScale: .012, roughness: CT.oro ? .45 : .85, metalness: 0, envMapIntensity: CT.oro ? .8 : .3 });
     if (CT.neon) { topM.emissive = new THREE.Color(0xffffff); topM.emissiveMap = cartonT; topM.emissiveIntensity = .35; }
     const cartonG = new THREE.Group(); cartonG.position.set(0, 0, CZ); scene.add(cartonG);
     const rect = (w, h, r) => { const s = new THREE.Shape(), x = -w / 2, y = -h / 2; s.moveTo(x + r, y); s.lineTo(x + w - r, y); s.absarc(x + w - r, y + r, r, -PI / 2, 0, false); s.lineTo(x + w, y + h - r); s.absarc(x + w - r, y + h - r, r, 0, PI / 2, false); s.lineTo(x + r, y + h); s.absarc(x + r, y + h - r, r, PI / 2, PI, false); s.lineTo(x, y + r); s.absarc(x + r, y + r, r, PI, PI * 1.5, false); return s; };
@@ -218,7 +252,7 @@
         for (let k = 0; k < 64; k++) { const x = rnd() * w, y = h * (.06 + rnd() * .88), r = 1 + rnd() * rnd() * 4.5; g.fillStyle = k % 3 ? 'rgba(226,190,150,' + (.35 + rnd() * .4).toFixed(2) + ')' : 'rgba(60,8,4,.45)'; g.beginPath(); g.ellipse(x, y, r * (1 + rnd()), r * .7, rnd() * 3, 0, TAU); g.fill(); if (x < 14) { g.beginPath(); g.ellipse(x + w, y, r * 1.5, r * .7, 0, 0, TAU); g.fill(); } }
         g.fillStyle = '#5a1208'; g.beginPath(); g.ellipse(w * .34, h * .5, 10, 15, 0, 0, TAU); g.fill(); g.fillStyle = '#f6ead2'; g.beginPath(); g.ellipse(w * .34, h * .5, 6, 11, 0, 0, TAU); g.fill();      // el ojo del fríjol
       });
-      fMats = [0xffffff, 0xc9b4ac, 0xffe9dc].map(c => std({ map: fT, color: c, roughness: .36, metalness: 0, envMapIntensity: .22 }));
+      fMats = [0xffffff, 0xc9b4ac, 0xffe9dc].map(c => new THREE.MeshPhysicalMaterial({ map: fT, color: c, roughness: .4, metalness: 0, envMapIntensity: .3, clearcoat: .7, clearcoatRoughness: .2 }));      // fríjol con su piel brillante
     }
     else if (estF === 'maiz') { fGeo = new THREE.SphereGeometry(1, 22, 16); fEsc = [.14 * K, .08 * K, .18 * K]; fAlto = .08 * K; fMats = [std({ color: 0xf0b010, roughness: .42, metalness: 0, envMapIntensity: .45 }), std({ color: 0xf8c62a, roughness: .42, metalness: 0, envMapIntensity: .45 })]; }
     else if (estF === 'moneda') { fGeo = new THREE.CylinderGeometry(.22 * K, .22 * K, .045 * K, 30); fAlto = .0225 * K; const mt = tex(128, 128, (g, w) => { g.fillStyle = '#e2b040'; g.fillRect(0, 0, w, w); g.strokeStyle = '#9a6a10'; g.lineWidth = 5; g.beginPath(); g.arc(64, 64, 52, 0, TAU); g.stroke(); est(g, 64, 66, 34, 15, 5, '#f8dc80', 0); }); const mm = std({ map: mt, roughness: .28, metalness: 1, envMapIntensity: 1.5 }); fMats = [mm]; }
@@ -246,7 +280,7 @@
       });
     });
     const dorsoT = tex(256, 344, (g, w, h) => { g.fillStyle = '#fffaf0'; g.fillRect(0, 0, w, h); rr(g, 10, 10, w - 20, h - 20, 14); g.fillStyle = '#b3261e'; g.fill(); g.save(); g.clip(); g.strokeStyle = 'rgba(255,220,140,.55)'; g.lineWidth = 3; for (let k = -12; k < 24; k++) { g.beginPath(); g.moveTo(k * 26, 0); g.lineTo(k * 26 + h, h); g.stroke(); g.beginPath(); g.moveTo(k * 26, 0); g.lineTo(k * 26 - h, h); g.stroke(); } g.restore(); g.beginPath(); g.ellipse(w / 2, h / 2, 62, 80, 0, 0, TAU); g.fillStyle = '#fffaf0'; g.fill(); g.lineWidth = 5; g.strokeStyle = '#e0b040'; g.stroke(); est(g, w / 2, h / 2 + 4, 44, 19, 5, '#f2b720', 0); });
-    const caraM = std({ map: atlasT, roughness: .5, metalness: 0, envMapIntensity: .5 }), dorsoM = std({ map: dorsoT, roughness: .5, metalness: 0, envMapIntensity: .5 });
+    const caraM = std({ map: atlasT, bumpMap: granoF, bumpScale: .006, roughness: .6, metalness: 0, envMapIntensity: .4 }), dorsoM = std({ map: dorsoT, bumpMap: granoF, bumpScale: .006, roughness: .6, metalness: 0, envMapIntensity: .4 });
     /* naipe de esquinas redondas: la cara toma su pedazo del atlas y el dorso va por debajo */
     const naipeG = new THREE.ShapeGeometry(rect(1, AL, 0.075), 6), naipeUV = [];
     { const p = naipeG.attributes.position, uv = naipeG.attributes.uv; for (let i = 0; i < p.count; i++) { naipeUV.push(p.getX(i) + .5, p.getY(i) / AL + .5); uv.setXY(i, naipeUV[i * 2], naipeUV[i * 2 + 1]); } }

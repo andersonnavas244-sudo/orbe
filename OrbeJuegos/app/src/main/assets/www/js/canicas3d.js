@@ -227,13 +227,15 @@
       { p: [0, 10, -34], w: 30, h: 10, c: 0xcfe6ff, f: 1.8 },
       { p: [-30, 8, 20], w: 14, h: 12, c: 0xffe2b8, f: 1.3 }
     ]);
-    const SUELO = 9, extras = [];
+    const SUELO = 9, extras = [], CON_FOTO = !!OJ.matFoto && !opt.sinFotos;
+    /* Con fotos: el suelo es tierra de patio fotografiada (color, relieve y aspereza reales) y encima va una calca transparente
+       con lo que cuenta la historia del juego: el centro pisado, rayones de zapato y las huellas de los que se agachan a tirar. */
     const tierraT = tex(2048, 2048, (g, w, h) => {
-      g.fillStyle = '#a87a4e'; g.fillRect(0, 0, w, h);
-      for (let k = 0; k < 220; k++) { const x = rnd() * w, y = rnd() * h, r = 60 + rnd() * 260, gr = g.createRadialGradient(x, y, 0, x, y, r), cl = rnd() < .5; gr.addColorStop(0, cl ? 'rgba(214,170,118,' + (.1 + rnd() * .16).toFixed(3) + ')' : 'rgba(96,60,32,' + (.08 + rnd() * .16).toFixed(3) + ')'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r); }
+      if (!CON_FOTO) g.fillStyle = '#a87a4e', g.fillRect(0, 0, w, h);
+      if (!CON_FOTO) for (let k = 0; k < 220; k++) { const x = rnd() * w, y = rnd() * h, r = 60 + rnd() * 260, gr = g.createRadialGradient(x, y, 0, x, y, r), cl = rnd() < .5; gr.addColorStop(0, cl ? 'rgba(214,170,118,' + (.1 + rnd() * .16).toFixed(3) + ')' : 'rgba(96,60,32,' + (.08 + rnd() * .16).toFixed(3) + ')'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r); }
       /* el centro está más pisado y claro */
-      const gc = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w * .3); gc.addColorStop(0, 'rgba(226,186,134,.5)'); gc.addColorStop(1, 'rgba(226,186,134,0)'); g.fillStyle = gc; g.fillRect(0, 0, w, h);
-      for (let k = 0; k < 60000; k++) { const t = rnd(); g.fillStyle = t < .45 ? 'rgba(60,34,14,' + (rnd() * .22).toFixed(3) + ')' : t < .9 ? 'rgba(240,206,160,' + (rnd() * .2).toFixed(3) + ')' : 'rgba(255,240,215,' + (rnd() * .3).toFixed(3) + ')'; g.fillRect(rnd() * w, rnd() * h, 1 + rnd() * 2.4, 1 + rnd() * 2.4); }
+      const gc = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w * .3); gc.addColorStop(0, CON_FOTO ? 'rgba(236,206,160,.28)' : 'rgba(226,186,134,.5)'); gc.addColorStop(1, 'rgba(226,186,134,0)'); g.fillStyle = gc; g.fillRect(0, 0, w, h);
+      if (!CON_FOTO) for (let k = 0; k < 60000; k++) { const t = rnd(); g.fillStyle = t < .45 ? 'rgba(60,34,14,' + (rnd() * .22).toFixed(3) + ')' : t < .9 ? 'rgba(240,206,160,' + (rnd() * .2).toFixed(3) + ')' : 'rgba(255,240,215,' + (rnd() * .3).toFixed(3) + ')'; g.fillRect(rnd() * w, rnd() * h, 1 + rnd() * 2.4, 1 + rnd() * 2.4); }
       /* grietas finas y rayones de zapato */
       g.lineCap = 'round';
       for (let k = 0; k < 46; k++) { let x = rnd() * w, y = rnd() * h, a = rnd() * TAU; g.strokeStyle = 'rgba(58,32,14,' + (.18 + rnd() * .25).toFixed(2) + ')'; g.lineWidth = .8 + rnd() * 1.6; g.beginPath(); g.moveTo(x, y); for (let s = 0; s < 9; s++) { a += (rnd() - .5) * 1.1; x += Math.cos(a) * (10 + rnd() * 26); y += Math.sin(a) * (10 + rnd() * 26); g.lineTo(x, y); } g.stroke(); }
@@ -253,7 +255,7 @@
         huella(cx - px, cy - py, a, 0.72, true); huella(cx + px - ax * (i % 2 ? 1.4 : 0.4), cy + py - ay * (i % 2 ? 1.4 : 0.4), a + (rnd() - .5) * .2, 0.72, false);
       });
       /* piedritas pintadas con su sombra */
-      for (let k = 0; k < 900; k++) { const x = rnd() * w, y = rnd() * h, r = 1.2 + rnd() * rnd() * 7; g.fillStyle = 'rgba(40,22,10,.4)'; g.beginPath(); g.ellipse(x + r * .5, y + r * .5, r, r * .8, 0, 0, TAU); g.fill(); const t = rnd(); g.fillStyle = t < .4 ? '#8d8376' : t < .7 ? '#b9a58a' : '#6f5a48'; g.beginPath(); g.ellipse(x, y, r, r * .8, rnd() * 3, 0, TAU); g.fill(); g.fillStyle = 'rgba(255,245,225,.35)'; g.beginPath(); g.arc(x - r * .3, y - r * .3, r * .35, 0, TAU); g.fill(); }
+      if (!CON_FOTO) for (let k = 0; k < 900; k++) { const x = rnd() * w, y = rnd() * h, r = 1.2 + rnd() * rnd() * 7; g.fillStyle = 'rgba(40,22,10,.4)'; g.beginPath(); g.ellipse(x + r * .5, y + r * .5, r, r * .8, 0, 0, TAU); g.fill(); const t = rnd(); g.fillStyle = t < .4 ? '#8d8376' : t < .7 ? '#b9a58a' : '#6f5a48'; g.beginPath(); g.ellipse(x, y, r, r * .8, rnd() * 3, 0, TAU); g.fill(); g.fillStyle = 'rgba(255,245,225,.35)'; g.beginPath(); g.arc(x - r * .3, y - r * .3, r * .35, 0, TAU); g.fill(); }
     });
     /* relieve de la arena: granos y hoyitos que la luz de la tarde resalta (mapa de normales que se repite) */
     const relieveT = tex(512, 512, (g, w, h) => {
@@ -265,7 +267,12 @@
       g.putImageData(out, 0, 0);
     }, 8, 8);
     relieveT.encoding = THREE.LinearEncoding;
-    mesh(scene, plano(SUELO, SUELO), std({ map: tierraT, normalMap: relieveT, normalScale: new THREE.Vector2(0.75, 0.75), roughness: 1, metalness: 0, envMapIntensity: .25 }), V(0, 0, 0.4), false).receiveShadow = true;
+    if (CON_FOTO) {
+      const sueloM = OJ.matFoto('dirt', SUELO / 2.4, { roughness: 1, normalScale: 1.8, color: 0xffe4c4 }); sueloM.envMapIntensity = .25;
+      mesh(scene, plano(SUELO, SUELO), sueloM, V(0, 0, 0.4), false).receiveShadow = true;
+      const calca = mesh(scene, plano(SUELO, SUELO), std({ map: tierraT, transparent: true, depthWrite: false, roughness: 1, metalness: 0, envMapIntensity: .2 }), V(0, 0.001, 0.4), false);
+      calca.receiveShadow = true; calca.renderOrder = 0;
+    } else mesh(scene, plano(SUELO, SUELO), std({ map: tierraT, normalMap: relieveT, normalScale: new THREE.Vector2(0.75, 0.75), roughness: 1, metalness: 0, envMapIntensity: .25 }), V(0, 0, 0.4), false).receiveShadow = true;
     extras.push(relieveT);
     const vinT = tex(256, 256, (g, w) => { const gr = g.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2); gr.addColorStop(0, 'rgba(42,26,15,0)'); gr.addColorStop(.52, 'rgba(42,26,15,0)'); gr.addColorStop(.8, 'rgba(42,26,15,.7)'); gr.addColorStop(.97, 'rgba(42,26,15,1)'); gr.addColorStop(1, 'rgba(42,26,15,1)'); g.fillStyle = gr; g.fillRect(0, 0, w, w); });
     mesh(scene, plano(SUELO + 0.1, SUELO + 0.1), new THREE.MeshBasicMaterial({ map: vinT, transparent: true, depthWrite: false }), V(0, 0.02, 0.4), false).renderOrder = 5;
@@ -303,9 +310,9 @@
     piedras.castShadow = true; piedras.receiveShadow = true; scene.add(piedras);
 
     scene.add(new THREE.HemisphereLight(0xcfe4ff, 0x8a6a48, 0.5));
-    const sol = new THREE.DirectionalLight(0xfff0d6, 1.3);
-    const SOL = V(-3.4, 6.2, -2.6); sol.position.copy(SOL); sol.target.position.set(0, 0, 0.3); sol.castShadow = true; sol.shadow.mapSize.set(1024, 1024);
-    const sc = sol.shadow.camera; sc.left = -3.3; sc.right = 3.3; sc.top = 3.9; sc.bottom = -3.9; sc.near = 1; sc.far = 16; sol.shadow.bias = -0.0005; sol.shadow.normalBias = 0.012; sol.shadow.radius = 2.4;
+    const sol = new THREE.DirectionalLight(0xffeccc, 1.55);
+    const SOL = V(-4.6, 4.6, -3.2); sol.position.copy(SOL);      /* sol de la tarde, bajo: la luz rasante saca el relieve de la tierra */ sol.target.position.set(0, 0, 0.3); sol.castShadow = true; sol.shadow.mapSize.set(1024, 1024);
+    const sc = sol.shadow.camera; sc.left = -3.8; sc.right = 3.8; sc.top = 4.4; sc.bottom = -4.4; sc.near = 1; sc.far = 18; sol.shadow.bias = -0.0005; sol.shadow.normalBias = 0.012; sol.shadow.radius = 2.4;
     scene.add(sol); scene.add(sol.target);
     const LUZ = V(-SOL.x, 0, -SOL.z).normalize();           // hacia dónde cae la sombra en el suelo
 
@@ -320,6 +327,15 @@
     const cArriba = caraC((g, w) => radial(g, w, w * .5, w * .5, w * .75, [[0, '#ffffff'], [.35, '#d6ebff'], [1, '#93c6f8']]));
     const cAbajo = caraC((g, w) => { radial(g, w, w * .5, w * .5, w * .72, [[0, '#ffffff'], [.25, '#f8f2e8'], [.55, '#e0d6c8'], [.85, '#bcae9e'], [1, '#9c8e7e']]); g.globalCompositeOperation = 'lighter'; radial(g, w, w * .4, w * .38, w * .2, [[0, 'rgba(255,255,255,.75)'], [1, 'rgba(255,255,255,0)']]); });
     const cubo = new THREE.CubeTexture([cLado, cLado, cArriba, cAbajo, cLado, cLado]); cubo.encoding = THREE.sRGBEncoding; cubo.mapping = THREE.CubeRefractionMapping; cubo.needsUpdate = true; extras.push(cubo);
+    if (CON_FOTO) {      // a través del vidrio se ve, de cabeza y aumentada, la misma tierra de la foto con el foco de luz que concentra la canica
+      const img = new Image();
+      img.onload = () => {
+        const g = cAbajo.getContext('2d'), w = 128; g.globalCompositeOperation = 'source-over'; g.drawImage(img, 0, 0, w, w);
+        g.fillStyle = 'rgba(255,240,220,.28)'; g.fillRect(0, 0, w, w); g.globalCompositeOperation = 'lighter'; radial(g, w, w * .4, w * .38, w * .22, [[0, 'rgba(255,255,255,.8)'], [1, 'rgba(255,255,255,0)']]);
+        const l = cLado.getContext('2d'); l.globalAlpha = .7; l.drawImage(img, 0, w * .56, w, w * .44); l.globalAlpha = 1; cubo.needsUpdate = true;
+      };
+      img.src = 'img/tex/dirt_diff.jpg';
+    }
     /* la cáscara: vidrio pulido que solo deja ver sus reflejos (lo demás es transparente) */
     const cascaraM = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.04, metalness: 0, transmission: 1, transparent: true, envMapIntensity: 1.5, clearcoat: 1, clearcoatRoughness: 0.03 });
     todosM.push(cascaraM);
@@ -343,9 +359,13 @@
     const causG = plano(BR * 3.2, BR * 3.2), sombG = plano(BR * 3, BR * 3);
     const sombT = tex(64, 64, (g, w) => { const gr = g.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2); gr.addColorStop(0, 'rgba(20,10,4,.6)'); gr.addColorStop(.5, 'rgba(20,10,4,.3)'); gr.addColorStop(1, 'rgba(20,10,4,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, w); });
     const sombM = new THREE.MeshBasicMaterial({ map: sombT, transparent: true, depthWrite: false });
+    /* sombra larga de la tarde (elipse estirada hacia donde cae la luz) y el destello del sol en el vidrio */
+    const largaM = new THREE.MeshBasicMaterial({ map: sombT, transparent: true, opacity: .75, depthWrite: false }), largaG = plano(BR * 2.6, BR * 2.6);
+    const chispaM = new THREE.SpriteMaterial({ map: OJ.dotTex, color: 0xfffaf0, transparent: true, depthWrite: false, depthTest: false, toneMapped: false, blending: THREE.AdditiveBlending });
+    const medio = V(0, 0, 0), mirada = V(0, 0, 0); todosM.push(largaM, chispaM);
     let objs = [], porId = new Map();
     const qd = new THREE.Quaternion(), eje = V(1, 0, 0);
-    function soltar(o) { scene.remove(o.m); scene.remove(o.cau); scene.remove(o.som); o.cau.material.dispose(); }
+    function soltar(o) { scene.remove(o.m); scene.remove(o.cau); scene.remove(o.som); scene.remove(o.larga); scene.remove(o.chispaS); o.cau.material.dispose(); }
     view.armar = function (lista) {
       objs.forEach(soltar); objs = []; porId = new Map(); tiro = null; view.guia(null); manoS.vis = false;
       (lista || []).forEach((c, i) => {
@@ -354,15 +374,18 @@
         if (mat.dentro) { mesh(m, dentroG, mat.dentro, null, false); mesh(m, esfG, cascaraM, null, false); }      // se dibujan en este orden: fondo, lo de adentro y la cáscara
         m.quaternion.setFromEuler(new THREE.Euler(rnd() * TAU, rnd() * TAU, rnd() * TAU));
         /* luz de color que el vidrio concentra en el suelo, del lado de la sombra */
-        const cau = mesh(scene, causG, new THREE.MeshBasicMaterial({ map: OJ.dotTex, color: mat.color, transparent: true, opacity: mat.metal > .5 ? .25 : .7, depthWrite: false, blending: THREE.AdditiveBlending }), V(0, 0.008, 0), false); cau.renderOrder = 3;
+        const cau = mesh(scene, causG, new THREE.MeshBasicMaterial({ map: OJ.dotTex, color: mat.color, transparent: true, opacity: mat.metal > .5 ? .2 : .42, depthWrite: false, blending: THREE.AdditiveBlending }), V(0, 0.008, 0), false); cau.renderOrder = 3;
         const som = mesh(scene, sombG, sombM, V(0, 0.006, 0), false); som.renderOrder = 2;
-        const o = { id: c.id, dueno, tir: !!c.tirito, i, m, col: mat.color, cau, som, px: +c.x || 0, pz: +c.z || 0, y: 0, vy: 0, salto: 0, anim: null, dentro: false, s: 1 };
+        const larga = mesh(scene, largaG, largaM, V(0, 0.005, 0), false); larga.renderOrder = 2; larga.rotation.y = Math.atan2(LUZ.x, LUZ.z);
+        const chispaS = new THREE.Sprite(chispaM); chispaS.scale.setScalar(BR * (mat.metal > .5 ? 1.3 : 1.05)); chispaS.renderOrder = 6; scene.add(chispaS);
+        const o = { id: c.id, dueno, tir: !!c.tirito, i, m, col: mat.color, cau, som, larga, chispaS, px: +c.x || 0, pz: +c.z || 0, y: 0, vy: 0, salto: 0, anim: null, dentro: false, s: 1 };
         objs.push(o); porId.set(c.id, o);
       });
       fis.poner(lista); objs.forEach(o => { const b = fis.b[o.i]; o.dentro = b.x * b.x + b.z * b.z < RC * RC; });
       colocar();
     };
     function colocar() {
+      medio.copy(SOL).normalize().add(mirada.copy(cam.position).normalize()).normalize();      // el reflejo del sol queda donde la normal parte en dos la luz y la mirada
       objs.forEach(o => {
         const b = fis.b[o.i], dx = b.x - o.px, dz = b.z - o.pz, d = Math.hypot(dx, dz);
         if (d > 1e-6 && d < 0.5) { eje.set(dz / d, 0, -dx / d); qd.setFromAxisAngle(eje, d / BR); o.m.quaternion.premultiply(qd); }
@@ -371,6 +394,8 @@
         const k = 1 / (1 + o.y * 5);
         o.cau.position.set(b.x + LUZ.x * (BR * 1.15 + o.y * .6), 0.008, b.z + LUZ.z * (BR * 1.15 + o.y * .6)); o.cau.scale.setScalar(o.s * k);
         o.som.position.set(b.x + LUZ.x * o.y * .3, 0.006, b.z + LUZ.z * o.y * .3); o.som.scale.setScalar(o.s * (1 + o.y * 2)); o.som.visible = o.m.visible; o.cau.visible = o.m.visible;
+        o.larga.position.set(b.x + LUZ.x * (BR * 1.5 + o.y * .8), 0.005, b.z + LUZ.z * (BR * 1.5 + o.y * .8)); o.larga.scale.set(o.s * k * .9, 1, o.s * k * 2.1); o.larga.visible = o.m.visible;
+        o.chispaS.position.set(b.x + medio.x * BR * o.s * .92, BR * o.s + o.y + medio.y * BR * o.s * .92, b.z + medio.z * BR * o.s * .92); o.chispaS.visible = o.m.visible;
       });
     }
     view.posiciones = () => objs.filter(o => fis.b[o.i].on).map(o => { const b = fis.b[o.i]; return { id: o.id, 'dueño': o.dueno, dueno: o.dueno, x: b.x, z: b.z, dentro: b.x * b.x + b.z * b.z < RC * RC, tirito: o.tir }; });

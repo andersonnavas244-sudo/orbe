@@ -74,6 +74,21 @@
   const suave = u => u * u * (3 - 2 * u);
   const FUENTE = "'Baloo 2', 'Arial Rounded MT Bold', Arial, sans-serif";
 
+  /* Fotos reales (img/tex, CC0): pinta una foto dentro de una textura de lienzo ya hecha, para mezclarla con dibujos propios
+     (la talla del marco, las costuras del cubilete). Mientras carga queda el dibujo de respaldo. */
+  function fotoEnLienzo(t, nombre, w, h, tile, despues, tono) {
+    const img = new Image();
+    img.onload = () => {
+      const c = t.image; if (!c || !c.getContext) return; const g = c.getContext('2d');
+      g.setTransform(c.width / w, 0, 0, c.height / h, 0, 0); g.globalAlpha = 1;
+      for (let x = 0; x < w; x += tile) for (let y = 0; y < h; y += tile) g.drawImage(img, x, y, tile, tile);
+      if (tono) { g.fillStyle = tono; g.fillRect(0, 0, w, h); }
+      if (despues) despues(g, w, h); t.needsUpdate = true;
+    };
+    img.src = 'img/tex/' + nombre + '_diff.jpg';
+  }
+  const mapaFoto = (nombre, k, rx, ry) => { if (!OJ.foto) return null; const f = OJ.foto(nombre, rx, ry, { sin_diff: true }); return f[k]; };
+
   /* vetas de madera que empatan por los cuatro lados */
   function vetas(g, w, h, y0, y1, n, osc, cla) {
     for (let k = 0; k < n; k++) {
@@ -227,11 +242,15 @@
         g.fillStyle = 'rgba(6,3,1,.9)'; g.fillRect(0, (i + 1) * ph - 3, w, 3); g.fillStyle = 'rgba(255,215,160,.07)'; g.fillRect(0, i * ph, w, 2);
       }
     }, 6, 6);
-    mesh(scene, plano(110, 110), std({ map: mesaT, roughness: .5, metalness: 0, envMapIntensity: .4 }), V(0, Y0, 0), false).receiveShadow = true;
+    /* mesa de comedor de madera real (foto): la veta y el desgaste se ven alrededor del tablero */
+    const mesaM = OJ.matFoto ? OJ.matFoto('wood_table_001', 9, { roughness: 1.25, normalScale: 1, color: 0xd8c4b4 }) : std({ map: mesaT, roughness: .5, metalness: 0, envMapIntensity: .4 });
+    mesaM.envMapIntensity = .45; if (OJ.matFoto) mesaT.dispose();
+    mesh(scene, plano(110, 110), mesaM, V(0, Y0, 0), false).receiveShadow = true;
     const vinT = tex(256, 256, (g, w) => { const gr = g.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(.27, 'rgba(0,0,0,0)'); gr.addColorStop(.55, 'rgba(0,0,0,.6)'); gr.addColorStop(1, 'rgba(0,0,0,.95)'); g.fillStyle = gr; g.fillRect(0, 0, w, w); });
     mesh(scene, plano(110, 110), new THREE.MeshBasicMaterial({ map: vinT, transparent: true, depthWrite: false }), V(0, Y0 + 0.006, 0), false);
-    scene.add(new THREE.HemisphereLight(0xfff2e0, 0x40302a, 0.16));
-    const lamp = new THREE.SpotLight(0xffe8cc, 0.8, 0, 0.66, 0.45, 0);        // lámpara cálida colgada sobre la mesa (la única con sombras)
+    scene.add(new THREE.HemisphereLight(0xfff2e0, 0x40302a, 0.2));
+    const relleno = new THREE.DirectionalLight(0xbcd4ff, 0.2); relleno.position.set(24, 18, -20); scene.add(relleno);      // luz fría de la ventana (sin sombras)
+    const lamp = new THREE.SpotLight(0xffe8cc, 0.85, 0, 0.66, 0.5, 0);        // lámpara cálida colgada sobre la mesa (la única con sombras)
     lamp.position.set(-6, 34, 6); lamp.target.position.set(0, 0, 0); lamp.castShadow = true; lamp.shadow.mapSize.set(2048, 2048);
     lamp.shadow.camera.near = 14; lamp.shadow.camera.far = 56; lamp.shadow.bias = -0.0004; lamp.shadow.normalBias = 0.02;
     scene.add(lamp); scene.add(lamp.target);
@@ -247,7 +266,9 @@
       const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#7c3c17'); gr.addColorStop(.5, '#904a1e'); gr.addColorStop(1, '#7c3c17'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
       vetas(g, w, h, 0, h, 90, '45,16,4', '235,160,95');
     }, 1 / 9, 1 / 1.9);
-    const maderaM = std({ map: maderaT, roughness: .26, metalness: 0, envMapIntensity: 1 });
+    fotoEnLienzo(maderaT, 'rosewood_veneer1', 1024, 256, 256, null, 'rgba(90,30,8,.1)');
+    const maderaM = new THREE.MeshPhysicalMaterial({ map: maderaT, normalMap: mapaFoto('rosewood_veneer1', 'normalMap', 4, 4), roughness: .5, metalness: 0, envMapIntensity: .45, clearcoat: .85, clearcoatRoughness: .1 });
+    if (maderaM.normalMap) maderaM.normalScale.set(.5, .5);
     const liston = new THREE.Shape(); liston.moveTo(-B, -B); liston.lineTo(B, -B); liston.lineTo(9.5, -9.5); liston.lineTo(-9.5, -9.5); liston.closePath();
     const listonG = new THREE.ExtrudeGeometry(liston, { depth: 0.61, bevelEnabled: true, bevelThickness: 0.12, bevelSize: 0.12, bevelOffset: -0.12, bevelSegments: 3 }).rotateX(-Math.PI / 2);
     /* el marco lleva su propia madera con la cenefa tallada (color + relieve) */
@@ -256,7 +277,8 @@
       vetas(g, w, h, 0, h, 90, '45,16,4', '235,160,95'); talla(g, w, h, false);
     }, 1 / 9, 1 / 1.9);
     const tallaT = tex(1024, 256, (g, w, h) => { g.fillStyle = '#808080'; g.fillRect(0, 0, w, h); talla(g, w, h, true); }, 1 / 9, 1 / 1.9); extras.push(tallaT);
-    const marcoM = std({ map: marcoT, bumpMap: tallaT, bumpScale: 0.05, roughness: .26, metalness: 0, envMapIntensity: 1 });
+    fotoEnLienzo(marcoT, 'rosewood_veneer1', 1024, 256, 256, (g, w, h) => talla(g, w, h, false), 'rgba(90,30,8,.1)');
+    const marcoM = new THREE.MeshPhysicalMaterial({ map: marcoT, bumpMap: tallaT, bumpScale: 0.05, roughness: .5, metalness: 0, envMapIntensity: .45, clearcoat: .85, clearcoatRoughness: .1 });
     for (let k = 0; k < 4; k++) mesh(scene, listonG, marcoM, V(0, Y0 + 0.12, 0)).rotation.y = k * Math.PI / 2;
     /* filete de latón embutido junto al tablero y tachuelas en las cuatro esquinas */
     const latonM = std({ color: lin(0xd9a441), metalness: 1, roughness: .34, envMapIntensity: 1.1 });
@@ -472,10 +494,17 @@
       [h * .1, h * .9].forEach(y => { g.fillStyle = 'rgba(20,6,0,.5)'; g.fillRect(0, y - 5, w, 10); g.strokeStyle = '#e9cf9a'; g.lineWidth = 3; g.setLineDash([11, 9]); g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); g.setLineDash([]); });
       for (let k = 0; k < 8; k++) { const x = (k + .5) * w / 8; g.fillStyle = 'rgba(25,8,0,.4)'; g.beginPath(); g.moveTo(x - 20, h * .5); g.lineTo(x, h * .3); g.lineTo(x + 20, h * .5); g.lineTo(x, h * .7); g.closePath(); g.fill(); g.strokeStyle = 'rgba(233,207,154,.75)'; g.lineWidth = 2.5; g.stroke(); }
     }, 2, 1);
+    fotoEnLienzo(cueroT, 'brown_leather', 512, 256, 256, (g, w, h) => {        // cuero real teñido + costuras y rombos repujados
+      g.fillStyle = 'rgba(90,20,6,.28)'; g.fillRect(0, 0, w, h);
+      [h * .1, h * .9].forEach(y => { g.fillStyle = 'rgba(20,6,0,.5)'; g.fillRect(0, y - 5, w, 10); g.strokeStyle = '#e9cf9a'; g.lineWidth = 3; g.setLineDash([11, 9]); g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); g.setLineDash([]); });
+      for (let k = 0; k < 8; k++) { const x = (k + .5) * w / 8; g.fillStyle = 'rgba(25,8,0,.4)'; g.beginPath(); g.moveTo(x - 20, h * .5); g.lineTo(x, h * .3); g.lineTo(x + 20, h * .5); g.lineTo(x, h * .7); g.closePath(); g.fill(); g.strokeStyle = 'rgba(233,207,154,.75)'; g.lineWidth = 2.5; g.stroke(); }
+    });
     const cubilete = new THREE.Group(); cubilete.position.set(CUBX, Y0, CUBZ); pivote.add(cubilete);
     const cubP = [[0, 0], [.9, 0], [.98, .05], [1.0, .14], [1.16, 2.05], [1.2, 2.12], [1.19, 2.2], [1.12, 2.24]].map(a => new THREE.Vector2(a[0], a[1]));
     const cubI = [[1.12, 2.24], [1.05, 2.2], [1.02, 2.08], [.88, .3], [0, .3]].map(a => new THREE.Vector2(a[0], a[1]));
-    mesh(cubilete, new THREE.LatheGeometry(cubP, 40), std({ map: cueroT, roughness: .58, metalness: 0, envMapIntensity: .55 }));
+    const cueroM = std({ map: cueroT, normalMap: mapaFoto('brown_leather', 'normalMap', 4, 2), roughnessMap: mapaFoto('brown_leather', 'roughnessMap', 4, 2), roughness: .75, metalness: 0, envMapIntensity: .6 });
+    if (cueroM.normalMap) cueroM.normalScale.set(1.4, 1.4);
+    mesh(cubilete, new THREE.LatheGeometry(cubP, 40), cueroM);
     mesh(cubilete, new THREE.LatheGeometry(cubI, 40), std({ color: 0x2a0f07, roughness: .95, metalness: 0, envMapIntensity: .08, side: THREE.DoubleSide }));      // por dentro: gamuza oscura
     mesh(cubilete, new THREE.TorusGeometry(1.18, 0.055, 8, 40).rotateX(Math.PI / 2), latonM, V(0, 2.2, 0));
     const cubSom = mesh(pivote, plano(3.6, 3.6), new THREE.MeshBasicMaterial({ map: somT, transparent: true, depthWrite: false }), V(CUBX, Y0 + 0.012, CUBZ), false);
@@ -492,7 +521,7 @@
       g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, w);
       PUNTOS[n].forEach(p => { const x = p[0] * w, y = p[1] * w, r = w * (n === 1 ? .15 : .1) * 1.12, gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, '#000000'); gr.addColorStop(.7, '#3a3a3a'); gr.addColorStop(1, '#ffffff'); g.fillStyle = gr; circ(g, x, y, r); g.fill(); });
     }); extras.push(t); return t; };
-    const dadoM = [3, 4, 1, 6, 2, 5].map(n => std({ map: caraT(n), bumpMap: caraB(n), bumpScale: 0.035, roughness: .2, metalness: 0, envMapIntensity: .9 }));
+    const dadoM = [3, 4, 1, 6, 2, 5].map(n => new THREE.MeshPhysicalMaterial({ map: caraT(n), bumpMap: caraB(n), bumpScale: 0.035, roughness: .3, metalness: 0, envMapIntensity: .8, clearcoat: 1, clearcoatRoughness: .04 }));
     const dadoG = OJ.cajaRedonda(DS, DS, DS, DS * 0.17, 6), EJEY = V(0, 1, 0);
     const QX = a => new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), a), QZ = a => new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), a);
     const QCARA = { 1: QX(0), 6: QX(Math.PI), 2: QX(-Math.PI / 2), 5: QX(Math.PI / 2), 3: QZ(Math.PI / 2), 4: QZ(-Math.PI / 2) };

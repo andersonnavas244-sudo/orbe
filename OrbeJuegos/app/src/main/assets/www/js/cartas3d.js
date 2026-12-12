@@ -272,19 +272,53 @@
   };
   /* ---------------- paños y madera ---------------- */
   const PANOS = { verde: '#16663f', azul: '#17508f', vino: '#6e1730' };
+  /* Fieltro de mesa de juego: nubes suaves del teñido, pelusa y, píxel a píxel, el grano fino de la fibra (como la foto de un paño de verdad) */
   const pintaPano = base => (g, w, h) => {
     g.fillStyle = base; g.fillRect(0, 0, w, h);
+    for (let k = 0; k < 30; k++) { const x = OJ.rnd() * w, y = OJ.rnd() * h, r = 80 + OJ.rnd() * 220, gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, k % 2 ? 'rgba(255,255,255,.035)' : 'rgba(0,12,6,.06)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); }
     for (let k = 0; k < 15000; k++) { g.fillStyle = k % 2 ? 'rgba(240,255,245,.05)' : 'rgba(0,10,6,.085)'; g.fillRect(OJ.rnd() * w, OJ.rnd() * h, 1 + OJ.rnd() * 1.3, 1 + OJ.rnd() * 1.3); }
     g.lineWidth = 1;
-    for (let k = 0; k < 2400; k++) { const x = OJ.rnd() * w, y = OJ.rnd() * h, an = OJ.rnd() * 6.3, l = 3 + OJ.rnd() * 6; g.strokeStyle = k % 3 ? 'rgba(225,255,235,.04)' : 'rgba(0,10,6,.06)'; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(an) * l, y + Math.sin(an) * l); g.stroke(); }
+    for (let k = 0; k < 9000; k++) { const x = OJ.rnd() * w, y = OJ.rnd() * h, an = OJ.rnd() * 6.3, l = 3 + OJ.rnd() * 8; g.strokeStyle = k % 3 ? 'rgba(225,255,235,.07)' : 'rgba(0,10,6,.09)'; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(an + 1) * l * .5, y + Math.sin(an + 1) * l * .5, x + Math.cos(an) * l, y + Math.sin(an) * l); g.stroke(); }
+    const im = g.getImageData(0, 0, w, h), d = im.data;
+    for (let i = 0; i < d.length; i += 4) { const f = 0.84 + Math.random() * 0.3; d[i] *= f; d[i + 1] *= f; d[i + 2] *= f; }
+    g.putImageData(im, 0, 0);
   };
   const pintaMadera = (c0, c1, veta) => (g, w, h) => {
     const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, c0); gr.addColorStop(0.5, c1); gr.addColorStop(1, c0); g.fillStyle = gr; g.fillRect(0, 0, w, h);
     for (let k = 0; k < 420; k++) { g.fillStyle = k % 3 ? 'rgba(8,3,0,' + (0.05 + OJ.rnd() * 0.16).toFixed(3) + ')' : 'rgba(' + veta + ',' + (0.02 + OJ.rnd() * 0.07).toFixed(3) + ')'; g.fillRect(OJ.rnd() * w - 60, OJ.rnd() * h, 50 + OJ.rnd() * 320, 1 + OJ.rnd() * 2.6); }
   };
+  /* Relieves finos hechos píxel a píxel (gris = altura): la fibra del paño y el grano de la cartulina.
+     Con la luz de lado dan la textura real del material (no son dibujos planos). */
+  function relieve(w, h, rep, pintar) {
+    const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d');
+    const im = g.createImageData(w, h), d = im.data;
+    for (let i = 0; i < w * h; i++) { const v = 128 + (Math.random() - 0.5) * 70; d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = v; d[i * 4 + 3] = 255; }
+    g.putImageData(im, 0, 0); if (pintar) pintar(g, w, h);
+    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep, rep); t.anisotropy = OJ.aniso || 4; return t;
+  }
+  const fibras = (g, w, h) => {           // pelusa del fieltro: miles de fibras cortas, claras y oscuras, en todas las direcciones
+    g.lineWidth = 1;
+    for (let k = 0; k < 9000; k++) { const x = Math.random() * w, y = Math.random() * h, a = Math.random() * 6.3, l = 2 + Math.random() * 7; g.strokeStyle = k % 2 ? 'rgba(255,255,255,.22)' : 'rgba(0,0,0,.22)'; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(a + 1) * l * .5, y + Math.sin(a + 1) * l * .5, x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); }
+    g.globalAlpha = 0.5; g.drawImage(g.canvas, 1, 1); g.globalAlpha = 1;
+  };
+  const grano = (g, w, h) => {            // cartulina: grano suave y fibras largas del papel
+    g.globalAlpha = 0.6; g.drawImage(g.canvas, 0.5, 0.5); g.globalAlpha = 1; g.lineWidth = 0.7;
+    for (let k = 0; k < 500; k++) { const x = Math.random() * w, y = Math.random() * h, a = Math.random() * 6.3, l = 4 + Math.random() * 14; g.strokeStyle = k % 2 ? 'rgba(255,255,255,.12)' : 'rgba(0,0,0,.1)'; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); }
+  };
+
   /* textura de tamaño fijo (no se duplica en alta: son muchas cartas) */
+  let papelCv = null;
+  function papel() {                      // grano de cartulina (una vez): se multiplica encima de cada carta impresa
+    if (papelCv) return papelCv;
+    const c = papelCv = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'), im = g.createImageData(256, 256), d = im.data;
+    for (let i = 0; i < d.length; i += 4) { const v = 236 + Math.random() * 19; d[i] = v; d[i + 1] = v - 1; d[i + 2] = v - 5; d[i + 3] = 255; }
+    g.putImageData(im, 0, 0); g.lineWidth = 0.6;
+    for (let k = 0; k < 260; k++) { const x = Math.random() * 256, y = Math.random() * 256, a = Math.random() * 6.3, l = 3 + Math.random() * 10; g.strokeStyle = 'rgba(120,100,70,.18)'; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); }
+    return c;
+  }
   function lienzo(w, h, dibujar) {
     const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.scale(w / 320, h / 496); dibujar(g);
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'multiply'; g.fillStyle = g.createPattern(papel(), 'repeat'); g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'source-over';
     const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.anisotropy = OJ.aniso || 4; return t;
   }
 
@@ -305,14 +339,15 @@
     const L = { U: 1, eMano: 2.5, eRiv: 1, ePila: 1.5, eCen: 1.4, eMont: 0.85, visW: 11.25, mano: V(0, 0, 0), mazo: V(0, 0, 0), desc: V(0, 0, 0), cen: V(0, 0, 0), riv: [], mont: [], zArr: -10, zAb: 10 };
 
     /* ---------------- luz y ambiente ---------------- */
-    scene.add(new THREE.HemisphereLight(0xfff2dc, 0x1a2420, 0.55));
-    const lamp = new THREE.DirectionalLight(0xffebc8, 1.05); lamp.position.set(-13, 30, -10); lamp.castShadow = true; lamp.shadow.mapSize.set(2048, 2048);
+    scene.add(new THREE.HemisphereLight(0xfff2dc, 0x1a2420, 0.45));
+    const relleno = new THREE.DirectionalLight(0xc8dcff, 0.28); relleno.position.set(18, 12, 16); scene.add(relleno);      // relleno frío sin sombras
+    const lamp = new THREE.DirectionalLight(0xffe6c0, 1.2); lamp.position.set(-13, 30, -10); lamp.castShadow = true; lamp.shadow.mapSize.set(2048, 2048);
     Object.assign(lamp.shadow.camera, { left: -9, right: 9, top: 13, bottom: -13, near: 6, far: 66 }); lamp.shadow.bias = -0.0004; lamp.shadow.normalBias = 0.012; scene.add(lamp);
     OJ.entorno(scene, '#4a3d2e', '#0a0f0c', [{ p: [-5, 44, -8], w: 30, h: 30, c: 0xfff0d6, f: 4.5 }, { p: [34, 14, 22], w: 22, h: 14, c: 0xc4d8ff, f: 1.1 }, { p: [-34, 12, 10], w: 18, h: 12, c: 0xffd9a0, f: 0.9 }]);
 
     /* ---------------- mesa: paño (o madera) con luz de lámpara, baranda arriba y repisa abajo ---------------- */
     const esMadera = MESA === 'madera';
-    const panoT = esMadera ? tex(512, 512, pintaMadera('#7a4a24', '#5e3618', '235,170,100'), 2, 6) : tex(512, 512, pintaPano(PANOS[MESA] || PANOS.verde), 4, 4);
+    const panoT = esMadera ? tex(512, 512, pintaMadera('#7a4a24', '#5e3618', '235,170,100'), 2, 6) : tex(1024, 1024, pintaPano(PANOS[MESA] || PANOS.verde), 4, 4);
     const panoG = new THREE.PlaneGeometry(1, 1, 40, 40).rotateX(-PI / 2);
     {
       const p = panoG.attributes.position, c = new Float32Array(p.count * 3);
@@ -322,9 +357,21 @@
       }
       panoG.setAttribute('color', new THREE.BufferAttribute(c, 3));
     }
-    const pano = new THREE.Mesh(panoG, std({ map: panoT, roughness: esMadera ? 0.5 : 1, metalness: 0, envMapIntensity: esMadera ? 0.3 : 0.12, vertexColors: true })); pano.receiveShadow = true; scene.add(pano);
-    const maderaT = tex(512, 512, pintaMadera('#2c190d', '#1f1108', '205,135,70'), 8, 2.4);
-    const maderaM = std({ map: maderaT, roughness: 0.45, metalness: 0, envMapIntensity: 0.2 });
+    /* el paño es fieltro de verdad: fibra en relieve y brillo aterciopelado (sheen) cuando la luz lo roza; la mesa de madera es foto real */
+    let panoM, fibraT = null;
+    if (esMadera && OJ.matFoto) { panoM = OJ.matFoto('wood_table_001', 4, { roughness: 1.1, normalScale: 0.9, color: 0xe8d4c4 }); panoM.envMapIntensity = 0.35; panoM.vertexColors = true; panoT.dispose(); }
+    else if (esMadera) panoM = std({ map: panoT, roughness: 0.5, metalness: 0, envMapIntensity: 0.3, vertexColors: true });
+    else {
+      fibraT = guarda(relieve(512, 512, 4, fibras));
+      panoM = new THREE.MeshPhysicalMaterial({ map: panoT, bumpMap: fibraT, bumpScale: 0.045, roughness: 1, metalness: 0, envMapIntensity: 0.12, vertexColors: true });
+      panoM.sheen = new THREE.Color(PANOS[MESA] || PANOS.verde).multiplyScalar(0.55);
+    }
+    guarda(panoM);
+    const pano = new THREE.Mesh(panoG, panoM); pano.receiveShadow = true; scene.add(pano);
+    /* repisa y baranda de palo de rosa lacado (foto real) */
+    const maderaM = OJ.matFoto ? OJ.matFoto('rosewood_veneer1', 8, { repY: 2.4, fisico: true, clearcoat: 0.6, clearcoatRoughness: 0.2, roughness: 0.6, normalScale: 0.6, color: 0x9a6a5a })
+      : std({ map: tex(512, 512, pintaMadera('#2c190d', '#1f1108', '205,135,70'), 8, 2.4), roughness: 0.45, metalness: 0, envMapIntensity: 0.2 });
+    maderaM.envMapIntensity = 0.25;
     const tablaG = OJ.cajaRedonda(48, 0.5, 12, 0.16, 5);
     const repisa = new THREE.Mesh(tablaG, maderaM), baranda = new THREE.Mesh(tablaG, maderaM);
     [repisa, baranda].forEach(m => { m.castShadow = true; m.receiveShadow = true; scene.add(m); });
@@ -357,13 +404,15 @@
     const dorsoO = { map: dorsoT, roughness: 0.44, metalness: 0, envMapIntensity: 0.24 };
     if (REV === 'oro') Object.assign(dorsoO, { roughness: 0.32, metalness: 0.45, envMapIntensity: 0.9 });
     if (REV === 'neon' || REV === 'galaxia') Object.assign(dorsoO, { emissive: 0xffffff, emissiveMap: dorsoT, emissiveIntensity: REV === 'neon' ? 0.55 : 0.3 });
+    const granoT = guarda(relieve(256, 384, 1, grano)); granoT.wrapS = granoT.wrapT = THREE.ClampToEdgeWrapping;
+    Object.assign(dorsoO, { bumpMap: granoT, bumpScale: 0.006 });
     const dorsoM = std(dorsoO), papelM = std({ color: 0xfbf8ee, roughness: 0.6, metalness: 0, envMapIntensity: 0.1 });
     const cantoM = std({ color: 0xd9d2c0, roughness: 0.7, metalness: 0, envMapIntensity: 0.1 });
     const caras = {}, matsN = {}, matsG = {};
     function matCara(carta, gris) {       // un material por carta, en caché (y su versión gris para las que no se pueden jugar)
       const k = clave(carta);
-      if (!caras[k]) { caras[k] = guarda(lienzo(TW, TH, pintaCara(carta))); matsN[k] = guarda(std({ map: caras[k], roughness: 0.46, metalness: 0, envMapIntensity: 0.2 })); }      // cartulina satinada
-      if (gris && !matsG[k]) matsG[k] = guarda(std({ map: caras[k], color: 0x8a8782, roughness: 0.7, metalness: 0, envMapIntensity: 0.05 }));
+      if (!caras[k]) { caras[k] = guarda(lienzo(TW, TH, pintaCara(carta))); matsN[k] = guarda(new THREE.MeshPhysicalMaterial({ map: caras[k], bumpMap: granoT, bumpScale: 0.006, roughness: 0.55, metalness: 0, envMapIntensity: 0.25, clearcoat: 0.35, clearcoatRoughness: 0.35 })); }      // cartulina con grano y barniz satinado
+      if (gris && !matsG[k]) matsG[k] = guarda(std({ map: caras[k], bumpMap: granoT, bumpScale: 0.006, color: 0x8a8782, roughness: 0.7, metalness: 0, envMapIntensity: 0.05 }));
       return gris ? matsG[k] : matsN[k];
     }
     const sombraT = tex(128, 192, (g, w, h) => { g.shadowColor = 'rgba(0,0,0,.95)'; g.shadowBlur = 13; g.fillStyle = 'rgba(0,0,0,.85)'; rr(g, 20, 21, w - 40, h - 42, 9); g.fill(); });
@@ -451,7 +500,7 @@
         g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 2; g.beginPath(); g.arc(64, 64, 62.5, PI * 1.05, PI * 1.5); g.stroke(); g.restore(); void w;
       });
       fichaG0 = fichaG;
-      matFicha = color => matsFicha[color] || (matsFicha[color] = (() => { const m = [std({ map: cantoT(color), roughness: 0.36, metalness: 0, envMapIntensity: 0.5 }), std({ map: tapaT(color), roughness: 0.36, metalness: 0, envMapIntensity: 0.5 })]; m.push(m[1]); m.forEach(x => { guarda(x); guarda(x.map); }); return m; })());
+      matFicha = color => matsFicha[color] || (matsFicha[color] = (() => { const m = [new THREE.MeshPhysicalMaterial({ map: cantoT(color), roughness: 0.45, metalness: 0, envMapIntensity: 0.5, clearcoat: 0.8, clearcoatRoughness: 0.15 }), new THREE.MeshPhysicalMaterial({ map: tapaT(color), roughness: 0.45, metalness: 0, envMapIntensity: 0.5, clearcoat: 0.8, clearcoatRoughness: 0.15 })]; m.push(m[1]); m.forEach(x => { guarda(x); guarda(x.map); }); return m; })());
       const monT = tex(128, 128, g => { const gr = g.createRadialGradient(46, 42, 6, 64, 64, 64); gr.addColorStop(0, '#fff3b0'); gr.addColorStop(.5, '#f0c040'); gr.addColorStop(1, '#b8800c'); g.fillStyle = gr; disco(g, 64, 64, 64); g.strokeStyle = '#8a5a00'; g.lineWidth = 5; g.beginPath(); g.arc(64, 64, 58, 0, DOS_PI); g.stroke(); g.lineWidth = 2; g.beginPath(); g.arc(64, 64, 44, 0, DOS_PI); g.stroke(); sol(g, 64, 64, 34, '#a87008', '#f6d25a'); });
       const monM = [std({ color: 0xe0ad3a, metalness: 0.9, roughness: 0.32, envMapIntensity: 1.2 }), std({ map: monT, metalness: 0.75, roughness: 0.3, envMapIntensity: 1.1 })]; monM.push(monM[1]);
       const pila = (grupo, color, n, x, z) => {
@@ -506,7 +555,8 @@
       L.visW = P(1, 0.5).x - P(0, 0.5).x; L.zArr = e0.z; L.zAb = e2.z;
       const U = L.U = clamp(L.visW / 11.25, 0.7, 1.25);
       L.eMano = 2.5 * U; L.eRiv = (NR === 3 ? 0.95 : 1.05) * U; L.ePila = 1.5 * U; L.eCen = 1.4 * U; L.eMont = 0.85 * U;
-      pano.scale.set(mx * 2.5, 1, (e2.z - e0.z) * 1.25); pano.position.set(0, 0, (e0.z + e2.z) / 2); panoT.repeat.set(pano.scale.x / (esMadera ? 9 : 3.1), pano.scale.z / (esMadera ? 3 : 3.1));
+      pano.scale.set(mx * 2.5, 1, (e2.z - e0.z) * 1.25); pano.position.set(0, 0, (e0.z + e2.z) / 2); const rx = pano.scale.x / (esMadera ? 7 : 3.1), rz = pano.scale.z / (esMadera ? 7 : 3.1);
+      ['map', 'normalMap', 'roughnessMap'].forEach(k => { if (panoM[k]) panoM[k].repeat.set(rx, rz); }); if (fibraT) fibraT.repeat.set(rx * 1.6, rz * 1.6);
       const zr = P(0.5, F.repisa, 0.5).z, zb = P(0.5, F.baranda, 0.5).z;
       repisa.position.set(0, 0.25, zr + 6); baranda.position.set(0, 0.25, zb - 6);
       filete1.position.set(0, 0.5, zr + 0.3); filete2.position.set(0, 0.5, zb - 0.3);
