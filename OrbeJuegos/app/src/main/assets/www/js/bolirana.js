@@ -11,7 +11,7 @@
  * La física es propia: la misma simulación sirve para el tiro real, la guía y la puntería de la máquina.
  */
 (function () {
-  const GENTE_TIENDA = false;      // personas de ambiente apagadas hasta tener modelos de mejor calidad
+  const GENTE_TIENDA = true;      // personas de ambiente con los modelos realistas de alta calidad (josh, joe, david, pete)
   'use strict';
   const { V, std, tex, mesh, sprite, clamp } = OJ;
   const G = 9.8, DT = 1 / 240, BR = 0.028;                    // gravedad, paso de la simulación, radio de la bola
@@ -695,9 +695,9 @@
        Vecinos mirando junto a la pared: levantan la mano cuando la bola entra en la rana y bailan cuando alguien gana. En celulares de
        gama baja van menos y sin sombra; si los modelos no cargan, la tienda queda igual. */
     const DEF_G = [
-      { m: 'megan', x: -0.86, z: -1.3, ry: 0.45, alto: 1.62 },
-      { m: 'martha_anciana', x: 0.9, z: -1.38, ry: -0.45, alto: 1.58, vel: 0.92 },
-      { m: 'campesina', x: -1.22, z: -0.55, ry: 1.0, alto: 1.6 }
+      { m: 'joe', x: -0.86, z: -1.3, ry: 0.45, alto: 1.76 },
+      { m: 'pete', x: 0.9, z: -1.38, ry: -0.45, alto: 1.76, vel: 0.92 },
+      { m: 'david', x: -1.22, z: -0.55, ry: 1.0, alto: 1.6 }
     ];
     const gente = GENTE_TIENDA && !opt.demo && OJ.Tejo && OJ.Tejo.foto && OJ.Tejo.foto.multitud && OJ.Gente
       ? OJ.Tejo.foto.multitud(scene, OJ.HD ? DEF_G : DEF_G.slice(0, 2).map(d => Object.assign({}, d, { sombra: false })), ['quieto', 'saludar', 'samba', 'hiphop', 'dance']) : null;

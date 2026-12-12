@@ -7,7 +7,7 @@
  * La física es 2D sobre el paño, con paso fijo, y es la misma para el tiro real y para lo que "piensa" la máquina.
  */
 (function () {
-  const GENTE_TIENDA = false;      // personas de ambiente apagadas hasta tener modelos de mejor calidad
+  const GENTE_TIENDA = true;      // personas de ambiente con los modelos realistas de alta calidad (josh, joe, david, pete)
   'use strict';
   const { V, std, tex, planks, noise, mesh, clamp } = OJ;
   const HX = 0.71, HZ = 1.42, BR = 0.0305, LX = HX - BR, LZ = HZ - BR, Y = 0.8, DT = 1 / 240, D2 = 4 * BR * BR;
@@ -482,9 +482,9 @@
     mesh(banca, new THREE.BoxGeometry(1.5, 0.42, 0.04), cuerpoM, V(0, 0.7, -0.2), false);
     [-0.68, 0.68].forEach(x => mesh(banca, new THREE.BoxGeometry(0.05, 0.45, 0.38), cuerpoM, V(x, 0.225, 0), false));
     const DEF_G = [
-      { m: 'campesino', x: -0.2, z: -2.84, ry: 0, reposo: 'sentado', alto: 1.72 },
-      { m: 'martha_anciana', x: -0.98, z: -2.05, ry: 0.5, alto: 1.62, vel: 0.95 },
-      { m: 'megan', x: 0.62, z: -2.2, ry: -0.3, alto: 1.64 }
+      { m: 'josh', x: -0.2, z: -2.84, ry: 0, reposo: 'sentado', alto: 1.76 },
+      { m: 'joe', x: -0.98, z: -2.05, ry: 0.5, alto: 1.76, vel: 0.95 },
+      { m: 'david', x: 0.62, z: -2.2, ry: -0.3, alto: 1.76 }
     ];
     const gente = GENTE_TIENDA && OJ.Tejo && OJ.Tejo.foto && OJ.Tejo.foto.multitud && OJ.Gente
       ? OJ.Tejo.foto.multitud(scene, OJ.HD ? DEF_G : DEF_G.slice(0, 2).map(d => Object.assign({}, d, { sombra: false })), ['quieto', 'sentado', 'saludar', 'samba', 'hiphop', 'dance'], G2 => {

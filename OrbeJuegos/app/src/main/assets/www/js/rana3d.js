@@ -45,7 +45,7 @@
  * Todas las animaciones avanzan solo con update(dt).
  */
 (function () {
-  const GENTE_TIENDA = false;      // personas de ambiente apagadas hasta tener modelos de mejor calidad
+  const GENTE_TIENDA = true;      // personas de ambiente con los modelos realistas de alta calidad (josh, joe, david, pete)
   'use strict';
   const { V, std, tex, mesh, sprite, clamp } = OJ;
   const TAU = Math.PI * 2, G = 9.8, DT = 1 / 240;
@@ -769,9 +769,9 @@
        Dos o tres vecinos mirando el juego junto a la pared; aplauden (saludan) cuando la argolla entra en la boca y bailan cuando
        alguien gana. En celulares de gama baja van menos y sin sombra; si los modelos no cargan, la tienda queda igual. */
     const DEF_G = [
-      { m: 'megan', x: -0.74, z: -1.28, ry: 0.35, alto: 1.62 },
-      { m: 'martha_anciana', x: 0.66, z: -1.34, ry: -0.35, alto: 1.58, vel: 0.92 },
-      { m: 'campesino', x: 1.08, z: -0.78, ry: -0.9, alto: 1.7 }
+      { m: 'david', x: -0.74, z: -1.28, ry: 0.35, alto: 1.76 },
+      { m: 'pete', x: 0.66, z: -1.34, ry: -0.35, alto: 1.76, vel: 0.92 },
+      { m: 'josh', x: 1.08, z: -0.78, ry: -0.9, alto: 1.7 }
     ];
     const gente = GENTE_TIENDA && OJ.Tejo && OJ.Tejo.foto && OJ.Tejo.foto.multitud && OJ.Gente
       ? OJ.Tejo.foto.multitud(scene, OJ.HD ? DEF_G : DEF_G.slice(0, 2).map(d => Object.assign({}, d, { sombra: false })), ['quieto', 'saludar', 'samba', 'hiphop', 'dance']) : null;
