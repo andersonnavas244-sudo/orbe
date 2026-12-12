@@ -35,7 +35,7 @@ Lo dijo él mismo, en mayúsculas, con insistencia:
   - billar, rana y bolirana.
 
 ## Reglas del proyecto
-- **Quién hace qué:** Fable (modelo `fable`) hace solo la animación y el 3D; Opus hace el resto (reglas, interfaz, sonidos, integración, firma).
+- **Quién hace qué:** solo Opus para todo (desde el 12-dic-2026 el usuario pidió no usar Fable).
 - Español de Colombia. **El mundo o globo no aparece.** Diseños originales: nada de marcas, escudos, uniformes ni personas reales.
 - Vertical 9:16. Todas las animaciones van por `update(dt)`.
 - Nada de llaves ni contraseñas en el repo.
