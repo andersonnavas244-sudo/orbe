@@ -696,7 +696,7 @@
        gama baja van menos y sin sombra; si los modelos no cargan, la tienda queda igual. */
     const DEF_G = [
       { m: 'joe', x: -0.86, z: -1.3, ry: 0.45, alto: 1.76 },
-      { m: 'pete', x: 0.9, z: -1.38, ry: -0.45, alto: 1.76, vel: 0.92 },
+      { m: 'leonard', x: 0.9, z: -1.38, ry: -0.45, alto: 1.76, vel: 0.92 },
       { m: 'david', x: -1.22, z: -0.55, ry: 1.0, alto: 1.6 }
     ];
     const gente = GENTE_TIENDA && !opt.demo && OJ.Tejo && OJ.Tejo.foto && OJ.Tejo.foto.multitud && OJ.Gente

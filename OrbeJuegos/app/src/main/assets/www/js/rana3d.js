@@ -770,7 +770,7 @@
        alguien gana. En celulares de gama baja van menos y sin sombra; si los modelos no cargan, la tienda queda igual. */
     const DEF_G = [
       { m: 'david', x: -0.74, z: -1.28, ry: 0.35, alto: 1.76 },
-      { m: 'pete', x: 0.66, z: -1.34, ry: -0.35, alto: 1.76, vel: 0.92 },
+      { m: 'kate', x: 0.66, z: -1.34, ry: -0.35, alto: 1.66, vel: 0.92 },
       { m: 'josh', x: 1.08, z: -0.78, ry: -0.9, alto: 1.7 }
     ];
     const gente = GENTE_TIENDA && OJ.Tejo && OJ.Tejo.foto && OJ.Tejo.foto.multitud && OJ.Gente
