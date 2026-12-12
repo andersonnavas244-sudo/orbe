@@ -271,6 +271,33 @@
     return { rana, cuerpo, cabeza, papada, lengua, labio, brillo, parpados, piel, mats: [piel, panza, labioM, lenguaM, ojoM] };
   }
 
+  /* Fotos reales (img/tex, Poly Haven CC0) encima de un material que ya tiene su textura pintada: si el archivo no está, el material
+     queda como estaba. nombres = lista por orden de preferencia · mats = un material o varios que comparten las mismas fotos.
+     o: { rx, ry, rot, mapas: 'dnr' (color, relieve, aspereza), color (uno o uno por material), roughness, normalScale, listo(nombre) } */
+  const cargador = new THREE.TextureLoader();
+  function fotoReal(mats, nombres, o, vivas) {
+    mats = [].concat(mats); nombres = [].concat(nombres); o = o || {};
+    const rx = o.rx || 1, ry = o.ry == null ? rx : o.ry, ns = o.normalScale == null ? 1 : o.normalScale;
+    const tipos = [['d', 'diff', 'map'], ['n', 'nor', 'normalMap'], ['r', 'rough', 'roughnessMap']].filter(q => (o.mapas || 'dnr').indexOf(q[0]) >= 0);
+    const pon = (q, t, nombre) => {
+      if (vivas.muerto) { t.dispose(); return; }
+      t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); if (o.rot) t.rotation = o.rot; t.anisotropy = OJ.aniso || 4; if (q[0] === 'd') t.encoding = THREE.sRGBEncoding; vivas.push(t);
+      mats.forEach((m, k) => {
+        if (q[0] === 'd') { if (m.map) vivas.push(m.map); if (o.color != null) { const c = Array.isArray(o.color) ? o.color[k] : o.color; if (c != null) { if (c.isColor) m.color.copy(c); else m.color.set(c); } } }
+        if (q[0] === 'n') m.normalScale.set(ns, ns);
+        if (q[0] === 'r' && o.roughness != null) m.roughness = o.roughness;
+        m[q[2]] = t; m.needsUpdate = true;
+      });
+      if (q === tipos[0] && o.listo) o.listo(nombre);
+    };
+    (function probar(i) {
+      if (i >= nombres.length || !tipos.length) return;
+      const base = 'img/tex/' + nombres[i] + '_';
+      cargador.load(base + tipos[0][1] + '.jpg', t => { pon(tipos[0], t, nombres[i]); tipos.slice(1).forEach(q => cargador.load(base + q[1] + '.jpg', t2 => pon(q, t2, nombres[i]), undefined, () => { })); }, undefined, () => probar(i + 1));
+    })(0);
+  }
+
+
   OJ.Bolirana = function (opt) {
     opt = Object.assign({ modo: 'ia', dif: 1, meta: 1000, demo: false }, opt);
     const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(50, 1, 0.05, 60);
@@ -279,7 +306,8 @@
     const esIA = t => opt.demo || (opt.modo === 'ia' && t === 1);
     const rnd = OJ.rnd, extra = [];
     const lam = o => new THREE.MeshLambertMaterial(o);      // mate y muy liviano: para lo que no brilla
-    const esmalte = o => new THREE.MeshPhongMaterial(Object.assign({ shininess: 48, specular: 0x3a3028 }, o));      // pintura de esmalte: brillo barato, sin reflejos del entorno
+    const brillan = [];      // materiales que reciben los reflejos del entorno
+    const esmalte = o => { const m = std(Object.assign({ roughness: 0.4, metalness: 0, envMapIntensity: 0.5 }, o)); brillan.push(m); return m; };      // pintura de esmalte sobre madera
     const azar = q => () => (q = q * 16807 % 2147483647) / 2147483647;      // azar propio para los detalles (no cambia la semilla de lo demás)
     /* Tabla pintada: vetas finas, brillo de brocha, sombra hacia abajo y pintura gastada en los bordes */
     const tablaPintada = (base, sem) => (g, w, h) => {
@@ -296,7 +324,7 @@
     OJ.entorno(scene, '#4a3522', '#140d08', [{ p: [0, 7, 2], w: 6, h: 3, c: 0xfff0d0, f: 4 }, { p: [-6, 3, 5], w: 3, h: 3, c: 0xffd9a0, f: 2 }, { p: [6, 2, -3], w: 2, h: 4, c: 0xa0c8ff, f: 1.2 }]);
     const pisoG = new THREE.PlaneGeometry(14, 14, 28, 28);
     { const pp = pisoG.attributes.position, c = new Float32Array(pp.count * 3); for (let i = 0; i < pp.count; i++) { const k = OJ.clamp(1.12 - Math.hypot(pp.getX(i), pp.getY(i) - 1) * 0.13, 0.4, 1.08); c[i * 3] = k; c[i * 3 + 1] = k * .97; c[i * 3 + 2] = k * .92; } pisoG.setAttribute('color', new THREE.BufferAttribute(c, 3)); }
-    const piso = mesh(scene, pisoG, lam({ vertexColors: true, map: tex(512, 512, (g, w, h) => {
+    const pisoM = std({ vertexColors: true, roughness: 0.6, metalness: 0, map: tex(512, 512, (g, w, h) => {
       const r = azar(3), s = w / 4;
       for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) {
         const osc = (x + y) % 2; g.fillStyle = osc ? '#a8432c' : '#e9dcc0'; g.fillRect(x * s, y * s, s, s);
@@ -307,10 +335,13 @@
       g.strokeStyle = 'rgba(52,34,22,.75)'; g.lineWidth = 5; for (let k = 0; k <= 4; k++) { g.beginPath(); g.moveTo(k * s, 0); g.lineTo(k * s, h); g.moveTo(0, k * s); g.lineTo(w, k * s); g.stroke(); }
       for (let k = 0; k < 2600; k++) { g.fillStyle = 'rgba(30,15,5,' + (r() * .09).toFixed(3) + ')'; g.fillRect(r() * w, r() * h, 2 + r() * 8, 1 + r() * 2); }
       for (let k = 0; k < 10; k++) { let x = r() * w, y = r() * h; g.strokeStyle = 'rgba(40,22,12,.3)'; g.lineWidth = 1; g.beginPath(); g.moveTo(x, y); for (let j = 0; j < 5; j++) { x += (r() - .5) * 40; y += (r() - .5) * 40; g.lineTo(x, y); } g.stroke(); }
-    }, 10, 10) }), V(0, 0, 1), false);
+    }, 10, 10) });
+    const piso = mesh(scene, pisoG, pisoM, V(0, 0, 1), false);
     piso.rotation.x = -Math.PI / 2; piso.receiveShadow = true;
+    /* piso de verdad: baldosa gastada (foto con relieve y juntas) */
+    fotoReal(pisoM, ['worn_tile_floor', 'terracotta_floor_tiles'], { rx: 7, color: new THREE.Color(1.1, 1.0, 0.92), roughness: 0.85, normalScale: 1.2 }, extra);
     // pared pintada: verde abajo, crema arriba y la franja tricolor
-    mesh(scene, new THREE.PlaneGeometry(12, 4.2, 12, 4), lam({ map: tex(1024, 360, (g, w, h) => {
+    const paredT = tex(1024, 360, (g, w, h) => {
       g.fillStyle = '#efe2c2'; g.fillRect(0, 0, w, h); g.fillStyle = '#1f6e45'; g.fillRect(0, h * .55, w, h * .45);
       g.fillStyle = '#fcd116'; g.fillRect(0, h * .5, w, h * .025); g.fillStyle = '#003893'; g.fillRect(0, h * .525, w, h * .0125); g.fillStyle = '#ce1126'; g.fillRect(0, h * .5375, w, h * .0125);
       g.fillStyle = '#123f28'; g.fillRect(0, h * .95, w, h * .05);
@@ -323,8 +354,33 @@
       for (let k = 0; k < 18; k++) { const x = r() * w, y = r() * h * .46, q = 20 + r() * 60, gr = g.createRadialGradient(x, y, 0, x, y, q); gr.addColorStop(0, 'rgba(125,95,55,.13)'); gr.addColorStop(1, 'rgba(125,95,55,0)'); g.fillStyle = gr; g.fillRect(x - q, y - q, 2 * q, 2 * q); }
       const ab = g.createLinearGradient(0, h * .8, 0, h); ab.addColorStop(0, 'rgba(10,6,2,0)'); ab.addColorStop(1, 'rgba(10,6,2,.45)'); g.fillStyle = ab; g.fillRect(0, h * .8, w, h * .2);
       const ar = g.createLinearGradient(0, 0, 0, h * .3); ar.addColorStop(0, 'rgba(30,18,8,.4)'); ar.addColorStop(1, 'rgba(30,18,8,0)'); g.fillStyle = ar; g.fillRect(0, 0, w, h * .3);
-    }) }), V(0, 2.1, -2.2), false);
-    [-6, 6].forEach(x => { const m = mesh(scene, new THREE.PlaneGeometry(8, 4.2, 8, 4), lam({ color: 0xd9caa6 }), V(x * 0.62, 2.1, 1.5), false); m.rotation.y = -Math.sign(x) * Math.PI / 2; });
+    });
+    const paredPint = mesh(scene, new THREE.PlaneGeometry(12, 4.2, 12, 4), lam({ map: paredT }), V(0, 2.1, -2.2), false); paredPint.receiveShadow = true;
+    const ladoM = std({ color: 0xd9caa6, roughness: 0.95, metalness: 0 }), zocM = std({ roughness: 0.95, metalness: 0 });
+    const planoPared = (ancho, y0, y1) => { const LADO = 1.8, g = new THREE.PlaneGeometry(ancho, y1 - y0), q = g.attributes.position, u = g.attributes.uv; for (let i = 0; i < q.count; i++) u.setXY(i, q.getX(i) / LADO, (q.getY(i) + (y0 + y1) / 2) / LADO); return g; };
+    [-6, 6].forEach(x => { const m = mesh(scene, planoPared(8, 0, 4.2), ladoM, V(x * 0.62, 2.1, 1.5), false); m.rotation.y = -Math.sign(x) * Math.PI / 2; m.receiveShadow = true; });
+    /* paredes de verdad: pañete/ladrillo pintado (foto con su relieve): crema arriba y zócalo verde, con la franja tricolor y la greca pintadas
+       encima. Si la foto no está, queda la pared pintada de siempre. */
+    fotoReal([ladoM, zocM], ['white_bricks', 'plastered_wall_02', 'yellow_plaster_02', 'clay_plaster'], { color: [new THREE.Color(0xf4e6c2), new THREE.Color(0x2f9c68)], roughness: 1, normalScale: 1.25, listo() {
+      const ZOC = 1.89, PH = 4.2, PW = 12;
+      scene.remove(paredPint); paredPint.geometry.dispose(); paredPint.material.dispose(); paredT.dispose();
+      zocM.roughness = 0.6;
+      mesh(scene, planoPared(PW, ZOC, PH), ladoM, V(0, (ZOC + PH) / 2, -2.2), false).receiveShadow = true;
+      mesh(scene, planoPared(PW, 0, ZOC), zocM, V(0, ZOC / 2, -2.2), false).receiveShadow = true;
+      const encimaT = tex(1024, 360, (g, w, h) => {
+        const r = azar(5);
+        g.fillStyle = '#fcd116'; g.fillRect(0, h * .5, w, h * .025); g.fillStyle = '#003893'; g.fillRect(0, h * .525, w, h * .0125); g.fillStyle = '#ce1126'; g.fillRect(0, h * .5375, w, h * .0125);
+        g.fillStyle = 'rgba(0,0,0,.28)'; g.fillRect(0, h * .55, w, 1.5);
+        g.fillStyle = 'rgba(10,40,25,.85)'; g.fillRect(0, h * .95, w, h * .05);
+        const y0 = h * .6; g.fillStyle = '#f2c230'; for (let x = 0; x < w; x += 22) { g.beginPath(); g.moveTo(x + 11, y0 - 7); g.lineTo(x + 19, y0); g.lineTo(x + 11, y0 + 7); g.lineTo(x + 3, y0); g.closePath(); g.fill(); }
+        g.fillStyle = 'rgba(242,194,48,.75)'; g.fillRect(0, y0 - 13, w, 2); g.fillRect(0, y0 + 11, w, 2);
+        for (let k = 0; k < 18; k++) { const x = r() * w, y = r() * h * .46, q = 20 + r() * 60, gr = g.createRadialGradient(x, y, 0, x, y, q); gr.addColorStop(0, 'rgba(110,80,40,.14)'); gr.addColorStop(1, 'rgba(110,80,40,0)'); g.fillStyle = gr; g.fillRect(x - q, y - q, 2 * q, 2 * q); }
+        const ab = g.createLinearGradient(0, h * .8, 0, h); ab.addColorStop(0, 'rgba(10,6,2,0)'); ab.addColorStop(1, 'rgba(10,6,2,.5)'); g.fillStyle = ab; g.fillRect(0, h * .8, w, h * .2);
+        const ar = g.createLinearGradient(0, 0, 0, h * .35); ar.addColorStop(0, 'rgba(20,12,5,.6)'); ar.addColorStop(1, 'rgba(20,12,5,0)'); g.fillStyle = ar; g.fillRect(0, 0, w, h * .35);
+        const la = g.createLinearGradient(0, 0, w, 0); la.addColorStop(0, 'rgba(15,9,4,.6)'); la.addColorStop(.3, 'rgba(15,9,4,0)'); la.addColorStop(.7, 'rgba(15,9,4,0)'); la.addColorStop(1, 'rgba(15,9,4,.6)'); g.fillStyle = la; g.fillRect(0, 0, w, h);
+      });
+      mesh(scene, new THREE.PlaneGeometry(PW, PH), lam({ map: encimaT, transparent: true, depthWrite: false }), V(0, PH / 2, -2.198), false);
+    } }, extra);
     // letrero luminoso y guirnalda
     const letrero = mesh(scene, new THREE.PlaneGeometry(2.6, 0.61), new THREE.MeshBasicMaterial({ toneMapped: false, map: OJ.signTex('BOLIRANA', '#1b1030', '#ffd34d', '#ffe27a', '800 160px "Baloo 2", sans-serif') }), V(0, 2.75, -2.18), false);
     sprite(scene, 0xffc84a, V(0, 2.75, -2.1), 2.4, 0.22, true);
@@ -332,17 +388,19 @@
     // canastas de gaseosa apiladas y una banca
     const canastaM = lam({ color: 0xc9302c }), canastaA = lam({ color: 0xf2b705 });
     [[-2.3, 0.18, -1.7, 0], [-2.3, 0.54, -1.7, 1], [-1.7, 0.18, -1.75, 1], [2.2, 0.18, -1.6, 0]].forEach(c => mesh(scene, OJ.cajaRedonda(0.5, 0.34, 0.36, 0.03, 2), c[3] ? canastaA : canastaM, V(c[0], c[1], c[2])));
-    const banca = lam({ color: 0x7a4b2a });
+    const banca = std({ color: 0x7a4b2a, roughness: 0.8, metalness: 0 });
     mesh(scene, new THREE.BoxGeometry(1.6, 0.06, 0.36), banca, V(2.4, 0.45, -0.6));
     [-0.7, 0.7].forEach(x => mesh(scene, new THREE.BoxGeometry(0.06, 0.45, 0.3), banca, V(2.4 + x, 0.22, -0.6)));
 
     /* ---------------- luz: el bombillo colgado sobre la mesa ---------------- */
     // Sin sombras calculadas: en el celular eran lo más pesado (cada punto de la mesa se miraba 17 veces). La bola y la rana
     // llevan su propia sombra suave, que se ve igual de bien y no cuesta nada.
-    scene.add(new THREE.HemisphereLight(0xfff0d8, 0x3a2414, 0.55));
-    const foco = new THREE.SpotLight(0xffe2b0, 2.2, 7, 0.75, 0.55, 1.2); foco.position.set(0, 2.45, 0.1); foco.target.position.set(0, MESA_Y, -0.05);
+    // Bombillo de verdad: una sola luz cálida que cae en cono sobre la mesa, con sombras suaves; el resto de la tienda queda en penumbra.
+    scene.add(new THREE.HemisphereLight(0xffe6c4, 0x2a1a0e, 0.42));
+    const foco = new THREE.SpotLight(0xffd9a0, 3.3, 8, 0.86, 0.75, 1.3); foco.position.set(0, 2.45, 0.1); foco.target.position.set(0, MESA_Y, -0.05);
+    foco.castShadow = true; foco.shadow.mapSize.set(1024, 1024); foco.shadow.camera.near = 0.6; foco.shadow.camera.far = 4; foco.shadow.bias = -0.0012; foco.shadow.normalBias = 0.004; foco.shadow.radius = 3.5;
     scene.add(foco, foco.target);
-    const relleno = new THREE.DirectionalLight(0xffd8a8, 0.45); relleno.position.set(-2, 3, 5); scene.add(relleno);
+    const relleno = new THREE.DirectionalLight(0xffd8a8, 0.3); relleno.position.set(-2, 3, 5); scene.add(relleno);
     mesh(scene, new THREE.CylinderGeometry(0.06, 0.32, 0.24, 28, 1, true), lam({ color: 0x1f6e45, side: THREE.DoubleSide }), V(0, 2.55, 0.1), false);
     mesh(scene, new THREE.CylinderGeometry(0.008, 0.008, 1.0, 6), lam({ color: 0x222222 }), V(0, 3.15, 0.1), false);
     mesh(scene, new THREE.SphereGeometry(0.05, 12, 10), new THREE.MeshBasicMaterial({ color: 0xfff3d0, toneMapped: false }), V(0, 2.46, 0.1), false);
@@ -354,16 +412,21 @@
       tablaPintada(MESA_C, 3)(g, w, h);
       for (let k = 0; k < 4000; k++) { g.fillStyle = k % 2 ? 'rgba(255,255,255,.03)' : 'rgba(0,0,0,.05)'; g.fillRect(rnd() * w, rnd() * h, 3, 1); }
     }) });
-    const amarillo = esmalte({ map: tex(256, 256, tablaPintada('#f2b705', 4)) }), madera = lam({ color: 0x5a3820 });
+    const amarillo = esmalte({ map: tex(256, 256, tablaPintada('#f2b705', 4)) }), madera = std({ color: 0x5a3820, roughness: 0.75, metalness: 0 });
+    const pintados = [rojo, amarillo];
+    /* madera de verdad: la base y la banca son tabla gastada (foto); lo pintado recibe el relieve y la aspereza de tablas pintadas de verdad */
+    fotoReal([madera, banca], ['wood_table_worn', 'wood_table_001', 'dark_wooden_planks', 'weathered_planks'], { rx: 1.5, color: [new THREE.Color(0.7, 0.54, 0.42), new THREE.Color(0.95, 0.74, 0.56)], roughness: 0.9, normalScale: 1.1 }, extra);
     const ALTO = MESA_Y - 0.02;
     mesh(scene, new THREE.BoxGeometry(2 * MX + 0.12, ALTO - 0.08, 2 * MZ + 0.12), rojo, V(0, 0.08 + (ALTO - 0.08) / 2, 0));
     mesh(scene, new THREE.BoxGeometry(2 * MX + 0.16, 0.08, 2 * MZ + 0.16), madera, V(0, 0.04, 0));
-    mesh(scene, new THREE.PlaneGeometry(2 * MX + 0.12, ALTO - 0.16), esmalte({ map: tex(640, 420, (g, w, h) => {
+    const frenteM = esmalte({ map: tex(640, 420, (g, w, h) => {
       tablaPintada(MESA_C, 6)(g, w, h); g.strokeStyle = '#f2b705'; g.lineWidth = 14; g.strokeRect(18, 18, w - 36, h - 36); g.strokeStyle = 'rgba(0,0,0,.3)'; g.lineWidth = 3; g.strokeRect(33, 33, w - 66, h - 66);
       g.font = '800 92px "Baloo 2", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.strokeStyle = 'rgba(40,8,4,.7)'; g.lineWidth = 14; g.strokeText('BOLIRANA', w / 2 + 3, h * .42 + 5);
       g.fillStyle = '#f2b705'; g.fillText('BOLIRANA', w / 2, h * .42);
       g.font = '800 40px "Baloo 2", sans-serif'; g.fillStyle = '#fff3c4'; g.fillText('★ LA RANA 100 ★', w / 2, h * .7);
-    }) }), V(0, 0.08 + (ALTO - 0.08) / 2, MZ + 0.061), false);
+    }) }); pintados.push(frenteM);
+    mesh(scene, new THREE.PlaneGeometry(2 * MX + 0.12, ALTO - 0.16), frenteM, V(0, 0.08 + (ALTO - 0.08) / 2, MZ + 0.061), false);
+    fotoReal(pintados, ['blue_painted_planks', 'green_rough_planks', 'distressed_painted_planks', 'weathered_planks'], { mapas: 'nr', rx: 1, rot: Math.PI / 2, normalScale: 0.9, listo() { pintados.forEach(m => { m.roughness = 0.72; }); } }, extra);
     [-1, 1].forEach(sx => mesh(scene, OJ.cajaRedonda(0.06, 0.1, 2 * MZ + 0.12, 0.018, 3), amarillo, V(sx * (MX + 0.03), MESA_Y + 0.04, 0)));
     mesh(scene, OJ.cajaRedonda(2 * MX + 0.12, 0.05, 0.06, 0.014, 3), amarillo, V(0, MESA_Y - 0.005, MZ + 0.03));
     mesh(scene, OJ.cajaRedonda(2 * MX + 0.12, 0.5, 0.05, 0.012, 3), rojo, V(0, MESA_Y + 0.23, -MZ - 0.025));
@@ -398,9 +461,21 @@
       mc.addColorStop(0, '#1a1a1a'); mc.addColorStop(.35, '#555'); mc.addColorStop(1, '#8a8f94'); g.fillStyle = mc; g.beginPath(); g.arc(px(MOL.x), pz(MOL.z), MOL.r * k, 0, 6.3); g.fill();
       g.fillStyle = '#d0202f'; g.fillText('50', px(MOL.x), pz(MOL.z) + MOL.r * k + 32);
     });
-    const lata = mesh(scene, new THREE.PlaneGeometry(2 * MX, 2 * MZ), std({ map: lataT, metalness: .62, roughness: .34, envMapIntensity: 1.15 }), V(0, MESA_Y, 0), false);
+    /* metal de verdad: mapa de aspereza con zonas pulidas por el roce de las bolas, zonas opacas, rayones y picaduras (verde = aspereza, azul = metal) */
+    const metalT = tex(512, 512, (g, w, h) => {
+      const r = azar(41); g.fillStyle = 'rgb(0,118,255)'; g.fillRect(0, 0, w, h);
+      for (let k = 0; k < 90; k++) { const x = r() * w, y = r() * h, q = 20 + r() * 80, v = r() < .5 ? 60 + r() * 40 : 150 + r() * 70, gr = g.createRadialGradient(x, y, 0, x, y, q); gr.addColorStop(0, 'rgba(0,' + (v | 0) + ',255,.5)'); gr.addColorStop(1, 'rgba(0,' + (v | 0) + ',255,0)'); g.fillStyle = gr; [-w, 0, w].forEach(ox => [-h, 0, h].forEach(oy => g.fillRect(x - q + ox, y - q + oy, 2 * q, 2 * q))); }
+      for (let k = 0; k < 500; k++) { const x = r() * w, y = r() * h, a = r() * 6.283, l = 8 + r() * 60; g.strokeStyle = 'rgba(0,' + (r() < .6 ? 215 : 45) + ',255,' + (.15 + r() * .35).toFixed(2) + ')'; g.lineWidth = .6 + r() * .9; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); }
+      for (let k = 0; k < 900; k++) { g.fillStyle = 'rgba(0,' + (190 + r() * 60 | 0) + ',' + (160 + r() * 60 | 0) + ',' + (.2 + r() * .4).toFixed(2) + ')'; g.beginPath(); g.arc(r() * w, r() * h, .6 + r() * 1.8, 0, 6.283); g.fill(); }
+    }, 2, 2);
+    metalT.encoding = THREE.LinearEncoding; extra.push(metalT);
+    const metalReal = (m, k) => { m.roughnessMap = metalT; m.metalnessMap = metalT; m.roughness = Math.min(1, m.roughness * (k || 2.1)); m.metalness = 1; return m; };
+    const lataM = std({ map: lataT, metalness: .62, roughness: .34, envMapIntensity: 1.15 }); lataM.roughnessMap = metalT; lataM.roughness = 0.8;
+    /* lámina de verdad (foto): el relieve y el desgaste del metal debajo de los números pintados */
+    fotoReal(lataM, ['metal_plate', 'rusty_painted_metal'], { mapas: 'n', rx: 1.4, ry: 2, normalScale: 0.6 }, extra);
+    const lata = mesh(scene, new THREE.PlaneGeometry(2 * MX, 2 * MZ), lataM, V(0, MESA_Y, 0), false);
     lata.rotation.x = -Math.PI / 2; lata.receiveShadow = true;
-    const bronce = std({ color: 0xc9973c, metalness: 1, roughness: .3 });
+    const bronce = metalReal(std({ color: 0xc9973c, metalness: 1, roughness: .3 }), 1.9);
     const aroG = new THREE.TorusGeometry(HR + 0.002, 0.005, 8, 32);
     mesh(scene, OJ.Tejo.piezas.unir(HUECOS.map(hh => [aroG.clone(), null, OJ.Tejo.piezas.M([hh[0], MESA_Y + 0.002, hh[1]], [-Math.PI / 2, 0, 0])])), bronce, null, false);      // los 21 aros en una sola malla
     const arcoG = new THREE.TorusGeometry(0.055, 0.009, 10, 26, Math.PI);
@@ -426,7 +501,7 @@
     /* ---------------- bolas, guía y efectos ---------------- */
     const bolaG = new THREE.SphereGeometry(BR, 32, 24);
     const bolaSk = OJ.prog && OJ.prog.estilo('bolirana.bola');
-    const bolaM = std({ color: (bolaSk && bolaSk.color) || 0xf4f6f8, metalness: .85, roughness: .18, envMapIntensity: 1.6 }), oroM = std({ color: 0xffc83a, metalness: 1, roughness: .2, emissive: 0x3a2400 });
+    const bolaM = std({ color: (bolaSk && bolaSk.color) || 0xf4f6f8, metalness: .92, roughness: .5, roughnessMap: metalT, envMapIntensity: 1.7 }), oroM = std({ color: 0xffc83a, metalness: 1, roughness: .2, emissive: 0x3a2400 });
     const bola = mesh(scene, bolaG, bolaM, P0.clone()), manoP = V(), rayo = V(), desde = V();
     const fuego = []; for (let i = 0; i < 10; i++) fuego.push(sprite(scene, i < 3 ? 0xffe080 : 0xff6a1e, V(0, -5, 0), 0.09 - i * 0.005, 0, true));
     const histo = [];
@@ -781,12 +856,12 @@
       const kk = 1 - Math.exp(-real * kc); camP.lerp(camPD, kk); camL.lerp(camLD, kk);
       cam.position.set(camP.x + (Math.random() - .5) * shake, camP.y + (Math.random() - .5) * shake, camP.z); cam.lookAt(camL);
     };
-    game.dispose = function () { if (hud) hud.remove(); if (OJ.input === game.input) OJ.input = null; OJ.liberar(scene); extra.forEach(o => o.dispose()); };
+    game.dispose = function () { if (hud) hud.remove(); if (OJ.input === game.input) OJ.input = null; extra.muerto = true; OJ.liberar(scene); extra.forEach(o => o.dispose()); zocM.dispose(); if (foco.shadow.map) foco.shadow.map.dispose(); };
     game.reiniciar = () => OJ.app.jugar('bolirana', opt);
 
     /* Reflejos del entorno solo en lo que brilla (la lata, la bola, el bronce y la rana): lo demás no los calcula */
     const env = scene.environment; scene.environment = null;
-    [lata.material, bolaM, oroM, bronce].concat(RN.mats).forEach(m => { m.envMap = env; });
+    [lata.material, bolaM, oroM, bronce].concat(RN.mats, brillan).forEach(m => { m.envMap = env; });
     /* Sombras solo de lo que está sobre la mesa (ahorra mucho en celulares de gama baja) */
     scene.updateMatrixWorld(true);
     const esfera = new THREE.Sphere();

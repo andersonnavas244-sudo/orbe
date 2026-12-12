@@ -48,6 +48,7 @@
     { id: 'bolo-palos', ev: 'bolo.palos', meta: 6, txt: 'Tumba 6 palos en el bolo criollo', premio: 90, j: 'bolo' },
     { id: 'bolo-tres', ev: 'bolo.tres', meta: 1, txt: 'Tumba los tres palos de un solo tiro', premio: 130, j: 'bolo' },
     { id: 'bolo-gana', ev: 'bolo.gana', meta: 1, txt: 'Gana un chico de bolo criollo', premio: 120, j: 'bolo' },
+    { id: 'bolo-camuro', ev: 'bolo.camuro', meta: 1, txt: 'Gánate el camuro en el bolo criollo', premio: 150, j: 'bolo' },
     /* juegos nuevos: los eventos los mandan rana.js, coca.js, canicas.js, cartas.js y loteria.js (y «juego.gana» lo manda partida()) */
     { id: 'rana-boca', ev: 'rana.boca', meta: 2, txt: 'Mete 2 argollas en la boca de la rana', premio: 130, j: 'rana' },
     { id: 'rana-molino', ev: 'rana.molino', meta: 2, txt: 'Mete 2 argollas por el molino', premio: 90, j: 'rana' },
@@ -73,6 +74,8 @@
     { id: 'perfecto', ev: 'bolirana.perfecto', meta: 1, nom: 'Turno perfecto', ico: '✨', premio: 150 },
     { id: 'palo1', ev: 'bolo.palos', meta: 1, nom: 'Primer palo', ico: '🎳', premio: 50 },
     { id: 'tres20', ev: 'bolo.tres', meta: 20, nom: 'Rey del bolo', ico: '🪵', premio: 300 },
+    { id: 'camuro1', ev: 'bolo.camuro', meta: 1, nom: 'Me gané el camuro', ico: '🐏', premio: 250 },
+    { id: 'camuro10', ev: 'bolo.camuro', meta: 10, nom: 'Finca de camuros', ico: '🐑', premio: 600 },
     { id: 'mete50', ev: 'billar.mete', meta: 50, nom: 'Taco fino', ico: '🎱', premio: 200 },
     { id: 'caram20', ev: 'billar.carambola', meta: 20, nom: 'Maestro de carambola', ico: '🎳', premio: 250 },
     { id: 'come25', ev: 'parques.come', meta: 25, nom: 'Come fichas', ico: '😋', premio: 200 },

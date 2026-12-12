@@ -1,0 +1,10 @@
+Modelos de OpenGameArt.org; licencia de cada página:
+lowpoly-animated-farm-animal-pack: publicdomain/zero/1.0  https://opengameart.org/content/lowpoly-animated-farm-animal-pack
+sheep: publicdomain/zero/1.0  https://opengameart.org/content/sheep
+animated-human-low-poly: publicdomain/zero/1.0  https://opengameart.org/content/animated-human-low-poly
+lowpoly-posed-humans: publicdomain/zero/1.0  https://opengameart.org/content/lowpoly-posed-humans
+animated-characters-1: publicdomain/zero/1.0  https://opengameart.org/content/animated-characters-1
+animated-characters-3: publicdomain/zero/1.0  https://opengameart.org/content/animated-characters-3
+animated-characters-protagonists: publicdomain/zero/1.0  https://opengameart.org/content/animated-characters-protagonists
+lowpoly-nature-pack: publicdomain/zero/1.0  https://opengameart.org/content/lowpoly-nature-pack
+stylized-nature-megakit: publicdomain/zero/1.0  https://opengameart.org/content/stylized-nature-megakit

@@ -464,7 +464,7 @@
     function alChocar(tipo, vn, i, j) {
       if (tipo === 'bola') {
         const a = fis.b[i], c = fis.b[j], x = (a.x + c.x) / 2, z = (a.z + c.z) / 2;
-        if (vn > 0.25 && tt - sonT > 0.03) { sonT = tt; OJ.snd.bola(vn * 1.1); if (vn > 1.2) OJ.vib(8); }
+        if (vn > 0.25 && tt - sonT > 0.03) { sonT = tt; OJ.snd.canica(Math.min(1, vn * .55)); if (vn > 1.2) OJ.vib(8); }
         if (vn > 0.5) { nube(x, z, Math.min(7, 2 + vn * 2 | 0), 0.6 + vn * 0.25); for (let k = 0; k < 4; k++) { const an = Math.random() * TAU; chispa(x, BR, z, Math.cos(an) * vn * .4, .3 + Math.random() * .8, Math.sin(an) * vn * .4, BLANCO, .25, 2); } }
       } else if (vn > 0.4) nube(fis.b[i].x, fis.b[i].z, 4, 0.8);
     }

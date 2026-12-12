@@ -1,0 +1,26 @@
+Sonidos de OpenGameArt.org; licencia de cada página:
+54-casino-sound-effects-cards-dice-chips: publicdomain/zero/1.0  https://opengameart.org/content/54-casino-sound-effects-cards-dice-chips
+51-ui-sound-effects-buttons-switches-and-clicks: publicdomain/zero/1.0  https://opengameart.org/content/51-ui-sound-effects-buttons-switches-and-clicks
+interface-sounds: publicdomain/zero/1.0  https://opengameart.org/content/interface-sounds
+85-short-music-jingles:  https://opengameart.org/content/85-short-music-jingles
+50-rpg-sound-effects: publicdomain/zero/1.0  https://opengameart.org/content/50-rpg-sound-effects
+75-cc0-breaking-falling-hit-sfx: publicdomain/zero/1.0  https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx
+35-wooden-crackshitsdestructions: publicdomain/zero/1.0  https://opengameart.org/content/35-wooden-crackshitsdestructions
+4-metal-dingsrings: publicdomain/zero/1.0  https://opengameart.org/content/4-metal-dingsrings
+metal-impact-sounds: publicdomain/zero/1.0  https://opengameart.org/content/metal-impact-sounds
+wood-and-metal-sound-effects-volume-2: publicdomain/zero/1.0  https://opengameart.org/content/wood-and-metal-sound-effects-volume-2
+punch: publicdomain/zero/1.0  https://opengameart.org/content/punch
+impact:  https://opengameart.org/content/impact
+applause-in-a-large-hall-or-church: publicdomain/zero/1.0  https://opengameart.org/content/applause-in-a-large-hall-or-church
+crowd-shoutingspeaking-ambience: publicdomain/zero/1.0  https://opengameart.org/content/crowd-shoutingspeaking-ambience
+fireworks-with-applause-happy-people:  https://opengameart.org/content/fireworks-with-applause-happy-people
+dull-explosion:  https://opengameart.org/content/dull-explosion
+chunky-explosion: publicdomain/zero/1.0  https://opengameart.org/content/chunky-explosion
+100-cc0-sfx: publicdomain/zero/1.0  https://opengameart.org/content/100-cc0-sfx
+12-coin-sound-effects:  https://opengameart.org/content/12-coin-sound-effects
+coin-drop:  https://opengameart.org/content/coin-drop
+80-cc0-rpg-sfx:  https://opengameart.org/content/80-cc0-rpg-sfx
+bowling-ball-rolling:  https://opengameart.org/content/bowling-ball-rolling
+swishes-sound-pack:  https://opengameart.org/content/swishes-sound-pack
+air-whoosh:  https://opengameart.org/content/air-whoosh
+bell-dingschimes:  https://opengameart.org/content/bell-dingschimes

@@ -487,7 +487,7 @@
         u.t += dt; if (u.t < 0) continue;
         const k = Math.min(u.t / 0.24, 1), r = clamp((u.t - 0.24) / 0.14, 0, 1);
         m.visible = true; m.position.set(u.x + u.dx, u.y + (1 - k * k) * 2.4 + Math.sin(r * PI) * 0.06 * (k >= 1 ? 1 : 0), u.z + (1 - k) * 1.6);
-        if (k >= 1 && !u.son) { u.son = true; snd('ficha'); }
+        if (k >= 1 && !u.son) { u.son = true; snd('carta'); }
         if (r >= 1) u.cae = false;
       }
     }

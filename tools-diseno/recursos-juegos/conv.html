@@ -1,0 +1,17 @@
+<!doctype html><meta charset="utf-8"><body>
+<script src="file:///C:/Users/laura/Documents/Orbe/OrbeJuegos/app/src/main/assets/www/lib/three.min.js"></script>
+<script src="fflate.min.js"></script><script src="NURBSUtils.js"></script><script src="NURBSCurve.js"></script>
+<script src="FBXLoader.js"></script><script src="GLTFLoader.js"></script><script src="GLTFExporter.js"></script>
+<script>
+window.convertir = (url) => new Promise((ok, no) => {
+  new THREE.FBXLoader().load(url, obj => {
+    const info = { anims: obj.animations.map(a => a.name + ' ' + a.duration.toFixed(2) + 's'), mallas: 0, tris: 0, mats: [] };
+    obj.traverse(o => { if (o.isMesh) { info.mallas++; info.tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; [].concat(o.material).forEach(m => info.mats.push(m.name + ':' + (m.color ? m.color.getHexString() : ''))); } });
+    const box = new THREE.Box3().setFromObject(obj); info.tam = box.getSize(new THREE.Vector3()).toArray().map(v => v.toFixed(1));
+    new THREE.GLTFExporter().parse(obj, glb => {
+      const b = new Uint8Array(glb); let s = ''; for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode.apply(null, b.subarray(i, i + 32768));
+      ok({ info, b64: btoa(s) });
+    }, { binary: true, animations: obj.animations, onlyVisible: true });
+  }, null, e => no(String(e)));
+});
+</script>

@@ -143,6 +143,34 @@
     this.mat.opacity = Math.max(0, this.vida);
   };
 
+  /*
+   * Texturas fotográficas (Poly Haven, CC0) en img/tex/<nombre>_diff|nor|rough|ao.jpg.
+   * OJ.foto('brown_mud', 4) → { map, normalMap, roughnessMap, aoMap } listas para MeshStandardMaterial, repetidas 4 veces.
+   * Los mapas que no existan quedan en null. OJ.TEX_FOTO dice cuáles hay (img/tex/lista.js no hace falta: se intenta cargar).
+   * Ojo: aoMap necesita uv2 en la geometría (geo.setAttribute('uv2', geo.attributes.uv)).
+   */
+  const texLoader = new THREE.TextureLoader();
+  OJ.foto = function (nombre, rx, ry, opc) {
+    opc = opc || {}; ry = ry == null ? rx : ry;
+    const una = (k, color) => {
+      if (opc['sin_' + k]) return null;
+      const t = texLoader.load('img/tex/' + nombre + '_' + k + '.jpg', undefined, undefined, () => { t.image = null; });
+      t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx || 1, ry || 1);
+      t.anisotropy = OJ.aniso || 4; if (color) t.encoding = THREE.sRGBEncoding;
+      return t;
+    };
+    return { map: una('diff', true), normalMap: una('nor'), roughnessMap: una('rough'), aoMap: opc.ao ? una('ao') : null };
+  };
+  /* material listo con la foto: OJ.matFoto('brown_mud', 4, { roughness: 1, normalScale: 1.2, color: 0xffffff }) */
+  OJ.matFoto = function (nombre, rep, o) {
+    o = o || {}; const f = OJ.foto(nombre, rep, o.repY, o);
+    const m = new (o.fisico ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial)({ map: f.map, normalMap: f.normalMap, roughnessMap: f.roughnessMap, aoMap: f.aoMap,
+      roughness: o.roughness == null ? 1 : o.roughness, metalness: o.metalness || 0, color: o.color == null ? 0xffffff : o.color });
+    if (f.normalMap) m.normalScale.set(o.normalScale || 1, o.normalScale || 1);      // Poly Haven nor_gl = convención OpenGL, la de three.js
+    if (o.fisico) { m.clearcoat = o.clearcoat == null ? 1 : o.clearcoat; m.clearcoatRoughness = o.clearcoatRoughness == null ? .12 : o.clearcoatRoughness; }
+    return m;
+  };
+
   /* ---------- render y bucle ---------- */
   const cv = document.getElementById('c');
   const R = OJ.R = new THREE.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: Q.has('captura') });
@@ -172,7 +200,7 @@
     scene.traverse(o => {
       if (o.geometry) o.geometry.dispose();
       const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
-      ms.forEach(m => { if (m.map && !m.map._fija) m.map.dispose(); m.dispose(); });
+      ms.forEach(m => { ['map', 'normalMap', 'roughnessMap', 'aoMap', 'metalnessMap', 'bumpMap', 'emissiveMap', 'alphaMap'].forEach(k => { if (m[k] && !m[k]._fija) m[k].dispose(); }); m.dispose(); });
     });
     if (scene.background && scene.background.isTexture) scene.background.dispose();
     if (scene.userData.envRT) { scene.userData.envRT.dispose(); scene.userData.envRT = null; scene.environment = null; }

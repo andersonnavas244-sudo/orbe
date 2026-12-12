@@ -253,6 +253,33 @@
     m.userData.d = d; return m;
   }
 
+  /* Fotos reales (img/tex, Poly Haven CC0) encima de un material que ya tiene su textura pintada: si el archivo no está, el material
+     queda como estaba. nombres = lista por orden de preferencia · mats = un material o varios que comparten las mismas fotos.
+     o: { rx, ry, rot, mapas: 'dnr' (color, relieve, aspereza), color (uno o uno por material), roughness, normalScale, listo(nombre) } */
+  const cargador = new THREE.TextureLoader();
+  function fotoReal(mats, nombres, o, vivas) {
+    mats = [].concat(mats); nombres = [].concat(nombres); o = o || {};
+    const rx = o.rx || 1, ry = o.ry == null ? rx : o.ry, ns = o.normalScale == null ? 1 : o.normalScale;
+    const tipos = [['d', 'diff', 'map'], ['n', 'nor', 'normalMap'], ['r', 'rough', 'roughnessMap']].filter(q => (o.mapas || 'dnr').indexOf(q[0]) >= 0);
+    const pon = (q, t, nombre) => {
+      if (vivas.muerto) { t.dispose(); return; }
+      t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); if (o.rot) t.rotation = o.rot; t.anisotropy = OJ.aniso || 4; if (q[0] === 'd') t.encoding = THREE.sRGBEncoding; vivas.push(t);
+      mats.forEach((m, k) => {
+        if (q[0] === 'd') { if (m.map) vivas.push(m.map); if (o.color != null) { const c = Array.isArray(o.color) ? o.color[k] : o.color; if (c != null) { if (c.isColor) m.color.copy(c); else m.color.set(c); } } }
+        if (q[0] === 'n') m.normalScale.set(ns, ns);
+        if (q[0] === 'r' && o.roughness != null) m.roughness = o.roughness;
+        m[q[2]] = t; m.needsUpdate = true;
+      });
+      if (q === tipos[0] && o.listo) o.listo(nombre);
+    };
+    (function probar(i) {
+      if (i >= nombres.length || !tipos.length) return;
+      const base = 'img/tex/' + nombres[i] + '_';
+      cargador.load(base + tipos[0][1] + '.jpg', t => { pon(tipos[0], t, nombres[i]); tipos.slice(1).forEach(q => cargador.load(base + q[1] + '.jpg', t2 => pon(q, t2, nombres[i]), undefined, () => { })); }, undefined, () => probar(i + 1));
+    })(0);
+  }
+
+
   OJ.Rana3D = function (opt) {
     opt = Object.assign({}, opt);
     const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(42, 1, 0.08, 30);
@@ -263,6 +290,7 @@
     const laca = o => new THREE.MeshPhysicalMaterial(Object.assign({ metalness: 0, clearcoat: 0.4, clearcoatRoughness: 0.3 }, o));      // madera pintada y lacada
     const azar = q => () => (q = q * 16807 % 2147483647) / 2147483647;      // azar propio para los detalles nuevos (no cambia la semilla de lo demás)
     const rr = (g, x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
+    const vivas = [], sueltos = [];      // fotos cargadas y materiales que pueden no llegar a entrar a la escena
     OJ.semilla(77);
 
     /* ---------------- la tienda ---------------- */
@@ -282,6 +310,8 @@
       for (let k = 0; k < 60; k++) { const x = rnd() * w, y = rnd() * w, r = 20 + rnd() * 60, gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(30,18,8,.12)'); gr.addColorStop(1, 'rgba(30,18,8,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r); }
     }, 5, 5);
     const piso = mesh(scene, new THREE.PlaneGeometry(8, 8).rotateX(-Math.PI / 2), std({ map: pisoT, roughness: 0.55, metalness: 0, envMapIntensity: 0.55 }), V(0, 0, 1.5), false); piso.receiveShadow = true;
+    /* piso de verdad: baldosa de barro cocido (foto), con su relieve, sus juntas y el brillo gastado de tanto trapear */
+    fotoReal(piso.material, ['terracotta_floor_tiles', 'worn_tile_floor'], { rx: 4.4, color: new THREE.Color(1.12, 1.02, 0.94), roughness: 0.82, normalScale: 1.2, listo() { piso.material.envMapIntensity = 0.4; } }, vivas);
     const paredT = tex(1024, 1024, (g, w, h) => {
       g.fillStyle = '#efe0bc'; g.fillRect(0, 0, w, h); g.fillStyle = '#1d6a52'; g.fillRect(0, h * .6, w, h * .4);
       g.fillStyle = '#f2c230'; g.fillRect(0, h * .58, w, h * .02); g.fillStyle = '#123f31'; g.fillRect(0, h * .955, w, h * .045);
@@ -297,7 +327,34 @@
         const ab = g.createLinearGradient(0, h * .8, 0, h); ab.addColorStop(0, 'rgba(10,6,2,0)'); ab.addColorStop(1, 'rgba(10,6,2,.42)'); g.fillStyle = ab; g.fillRect(0, h * .8, w, h * .2); }
       g.strokeStyle = 'rgba(60,40,20,.35)'; g.lineWidth = 2; for (let k = 0; k < 5; k++) { let x = rnd() * w, y = rnd() * h * .5; g.beginPath(); g.moveTo(x, y); for (let j = 0; j < 7; j++) { x += (rnd() - .5) * 50; y += rnd() * 36; g.lineTo(x, y); } g.stroke(); }
     });
-    mesh(scene, new THREE.PlaneGeometry(6, 3.2), lam({ map: paredT }), V(0, 1.6, PARED_Z), false).receiveShadow = true;
+    const paredPint = mesh(scene, new THREE.PlaneGeometry(6, 3.2), lam({ map: paredT }), V(0, 1.6, PARED_Z), false); paredPint.receiveShadow = true;
+    /* pared de verdad: ladrillo pintado (foto con su relieve), crema arriba y zócalo verde de esmalte, con la cinta amarilla y la greca
+       pintadas encima. Si la foto no está, queda la pared pintada de siempre. */
+    {
+      const ZOC = 1.28, CINTA = 0.064, LADO = 1.7, PW = 6, PH = 3.2;
+      const arribaM = std({ roughness: 0.95, metalness: 0, envMapIntensity: 0.2 }), zocM = std({ roughness: 0.95, metalness: 0, envMapIntensity: 0.35 }); sueltos.push(arribaM, zocM);
+      const plano = (y0, y1) => { const g = new THREE.PlaneGeometry(PW, y1 - y0), q = g.attributes.position, u = g.attributes.uv; for (let i = 0; i < q.count; i++) u.setXY(i, q.getX(i) / LADO, (q.getY(i) + (y0 + y1) / 2) / LADO); return g; };
+      fotoReal([arribaM, zocM], ['white_bricks', 'plastered_wall_02', 'yellow_plaster_02', 'clay_plaster'], { color: [new THREE.Color(0xf6e6bd), new THREE.Color(0x1f8060)], roughness: 1, normalScale: 1.25, listo() {
+        scene.remove(paredPint); paredPint.geometry.dispose(); paredPint.material.dispose(); paredT.dispose();
+        zocM.roughness = 0.62;      // el esmalte del zócalo brilla un poco más que la cal de arriba
+        mesh(scene, plano(ZOC + CINTA, PH), arribaM, V(0, (ZOC + CINTA + PH) / 2, PARED_Z), false).receiveShadow = true;
+        mesh(scene, plano(0, ZOC + CINTA), zocM, V(0, (ZOC + CINTA) / 2, PARED_Z), false).receiveShadow = true;
+        const encimaT = tex(1024, 544, (g, w, h) => {
+          const yy = m => (1 - m / PH) * h, r = azar(7), y0 = yy(1.1);
+          g.fillStyle = '#f2c230'; g.fillRect(0, yy(ZOC + CINTA), w, yy(ZOC) - yy(ZOC + CINTA));
+          g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(0, yy(ZOC), w, 2);
+          g.fillStyle = '#f2c230'; for (let x = 0; x < w; x += 44) { g.beginPath(); g.moveTo(x + 22, y0 - 8); g.lineTo(x + 37, y0); g.lineTo(x + 22, y0 + 8); g.lineTo(x + 7, y0); g.closePath(); g.fill(); }
+          g.fillStyle = '#b3261e'; for (let x = 0; x < w; x += 44) { g.beginPath(); g.arc(x + 22, y0, 3, 0, TAU); g.fill(); g.beginPath(); g.arc(x, y0, 2.2, 0, TAU); g.fill(); }
+          g.fillStyle = 'rgba(242,194,48,.8)'; g.fillRect(0, y0 - 15, w, 2.5); g.fillRect(0, y0 + 12.5, w, 2.5);
+          g.fillStyle = 'rgba(12,44,34,.82)'; g.fillRect(0, yy(0.144), w, h - yy(0.144));      // guardaescoba
+          for (let k = 0; k < 26; k++) { const x = r() * w, y = yy(0.05 + r() * 0.2); g.fillStyle = 'rgba(210,190,150,' + (.08 + r() * .16).toFixed(2) + ')'; g.fillRect(x, y, 6 + r() * 30, 1.5 + r() * 3); }      // salpicaduras del trapero
+          for (let k = 0; k < 16; k++) { const x = r() * w, y = r() * yy(ZOC + 0.2), q = 40 + r() * 90, gr = g.createRadialGradient(x, y, 0, x, y, q); gr.addColorStop(0, 'rgba(110,80,40,.12)'); gr.addColorStop(1, 'rgba(110,80,40,0)'); g.fillStyle = gr; g.fillRect(x - q, y - q, 2 * q, 2 * q); }      // humedad
+          const luz = g.createRadialGradient(w * .53, h * .45, w * .2, w * .53, h * .45, w * .62); luz.addColorStop(0, 'rgba(20,10,4,0)'); luz.addColorStop(.6, 'rgba(20,10,4,.18)'); luz.addColorStop(1, 'rgba(20,10,4,.58)'); g.fillStyle = luz; g.fillRect(0, 0, w, h);
+          const ab = g.createLinearGradient(0, h * .8, 0, h); ab.addColorStop(0, 'rgba(10,6,2,0)'); ab.addColorStop(1, 'rgba(10,6,2,.45)'); g.fillStyle = ab; g.fillRect(0, h * .8, w, h * .2);
+        });
+        mesh(scene, new THREE.PlaneGeometry(PW, PH), lam({ map: encimaT, transparent: true, depthWrite: false }), V(0, PH / 2, PARED_Z + 0.002), false);
+      } }, vivas);
+    }
     /* afiche del torneo (dibujo propio) */
     const aficheT = tex(768, 1024, (g, w, h) => {
       g.fillStyle = '#f6e7b8'; g.fillRect(0, 0, w, h); g.fillStyle = '#d8342a'; g.fillRect(0, 0, w, h * .2); g.fillStyle = '#1d6a52'; g.fillRect(0, h * .84, w, h * .16);
@@ -315,7 +372,7 @@
     });
     const afiche = mesh(scene, new THREE.PlaneGeometry(0.6, 0.8), lam({ map: aficheT }), V(-0.6, 1.72, PARED_Z + 0.006), false); afiche.rotation.z = 0.025;
     /* repisa con botellas y canastas */
-    const repisa = lam({ color: 0x6a4024 });
+    const repisa = std({ color: 0x6a4024, roughness: 0.75, metalness: 0, envMapIntensity: 0.3 });
     mesh(scene, new THREE.BoxGeometry(0.8, 0.035, 0.16), repisa, V(0.62, 1.42, PARED_Z + 0.08));
     const botG = new THREE.LatheGeometry([[0, 0], [0.034, 0], [0.036, 0.02], [0.036, 0.13], [0.03, 0.16], [0.014, 0.2], [0.013, 0.25], [0.016, 0.255], [0, 0.257]].map(a => new THREE.Vector2(a[0], a[1])), 14);
     [[0.34, 0x2e7d4a], [0.46, 0x8a4a1a], [0.57, 0xc9302c], [0.69, 0x2e7d4a], [0.8, 0xe8b33a], [0.9, 0x8a4a1a]].forEach(b => mesh(scene, botG, std({ color: b[1], roughness: 0.15, metalness: 0, transparent: true, opacity: 0.88, envMapIntensity: 1.6 }), V(b[0], 1.44, PARED_Z + 0.08), false));
@@ -335,11 +392,12 @@
     mesh(scene, new THREE.CylinderGeometry(0.018, 0.02, 0.05, 10), lam({ color: 0x2a2a2a }), V(bombX, bombY + 0.05, bombZ), false);
     mesh(scene, new THREE.SphereGeometry(0.04, 16, 12), new THREE.MeshBasicMaterial({ color: 0xfff1c8, toneMapped: false }), V(bombX, bombY, bombZ), false);
     const halo = sprite(scene, 0xffd890, V(bombX, bombY, bombZ), 0.75, 0.6, true);
-    scene.add(new THREE.HemisphereLight(0xfff0d8, 0x4a3018, 0.62));
-    const foco = new THREE.SpotLight(0xffe4b8, 1.9, 9, 0.62, 0.6, 1); foco.position.set(0.55, 3.0, 0.9); foco.target.position.set(0, TOP, -0.05);
-    foco.castShadow = true; foco.shadow.mapSize.set(1024, 1024); foco.shadow.camera.near = 1; foco.shadow.camera.far = 6; foco.shadow.bias = -0.0008; foco.shadow.radius = 3;
+    /* luz de bombillo: una sola luz cálida que cae en cono sobre el cajón y deja el resto de la tienda en penumbra, con sombras suaves */
+    scene.add(new THREE.HemisphereLight(0xffe6c4, 0x38220f, 0.3));
+    const foco = new THREE.SpotLight(0xffd6a0, 3.1, 9, 0.6, 0.85, 1.2); foco.position.set(0.5, 2.9, 1.0); foco.target.position.set(0, TOP - 0.15, -0.3);
+    foco.castShadow = true; foco.shadow.mapSize.set(1024, 1024); foco.shadow.camera.near = 1; foco.shadow.camera.far = 6; foco.shadow.bias = -0.0008; foco.shadow.normalBias = 0.004; foco.shadow.radius = 4;
     scene.add(foco, foco.target);
-    const relleno = new THREE.DirectionalLight(0xffdcb0, 0.35); relleno.position.set(-2, 2.5, 4); scene.add(relleno);
+    const relleno = new THREE.DirectionalLight(0xffdcb0, 0.14); relleno.position.set(-2, 2.5, 4); scene.add(relleno);
 
     /* ---------------- el cajón ---------------- */
     const ROJO = '#b3261e', AMA = '#f2b705', VERDE = '#1f6b47';
@@ -355,6 +413,10 @@
     { const st = tex(128, 128, (g, w, h) => { const gr = g.createRadialGradient(64, 64, 10, 64, 64, 64); gr.addColorStop(0, 'rgba(8,4,2,.75)'); gr.addColorStop(.6, 'rgba(8,4,2,.4)'); gr.addColorStop(1, 'rgba(8,4,2,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
       mesh(scene, new THREE.PlaneGeometry(2 * MX + 0.75, 2 * MZ + 0.75).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: st, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), V(0, 0.004, 0), false); }
     const maderaM = std({ map: pintura('#5a3418'), roughness: 0.55, metalness: 0, envMapIntensity: 0.5 });
+    /* madera de verdad: las patas, los cantos y la repisa son tabla gastada (foto); lo pintado conserva su dibujo y recibe el relieve y la
+       aspereza de unas tablas pintadas de verdad, así la veta y las grietas se marcan debajo de la pintura */
+    fotoReal([maderaM, repisa], ['wood_table_worn', 'wood_table_001', 'dark_wooden_planks', 'weathered_planks'], { rx: 1.4, color: [new THREE.Color(0.85, 0.66, 0.5), new THREE.Color(0.95, 0.74, 0.56)], roughness: 0.9, normalScale: 1.1 }, vivas);
+    const pintados = [rojoM, amaM];
     const BW = 2 * MX + 0.06, BD = 2 * MZ + 0.06, BY0 = 0.34, BY1 = TOP - 0.14;
     const frenteT = tex(1024, 560, (g, w, h) => {       // el frente: casillas con su número, por donde se recogen las argollas
       g.fillStyle = ROJO; g.fillRect(0, 0, w, h);
@@ -370,7 +432,7 @@
         g.fillStyle = '#fff3c4'; g.font = '800 ' + (String(val).length > 2 ? 76 : 88) + 'px ' + FUENTE; g.fillText(String(val), x, h * .19);
       });
     });
-    const frenteM = laca({ map: frenteT, roughness: 0.42, envMapIntensity: 0.7 });
+    const frenteM = laca({ map: frenteT, roughness: 0.42, envMapIntensity: 0.7 }); pintados.push(frenteM);
     mesh(scene, new THREE.BoxGeometry(BW, BY1 - BY0, BD), [rojoM, rojoM, maderaM, maderaM, rojoM, rojoM], V(0, (BY0 + BY1) / 2, 0));
     mesh(scene, new THREE.PlaneGeometry(BW, TOP + 0.012 - BY0), frenteM, V(0, (BY0 + TOP + 0.012) / 2, BD / 2 + 0.032), false).receiveShadow = true;
     mesh(scene, new THREE.BoxGeometry(BW, TOP + 0.012 - BY1, 0.03), rojoM, V(0, (BY1 + TOP + 0.012) / 2, MZ + 0.015));
@@ -383,8 +445,8 @@
       g.font = '800 190px ' + FUENTE; g.lineWidth = 26; g.strokeStyle = '#3a1608'; g.strokeText('LA RANA', w / 2, h * .3); g.lineWidth = 10; g.strokeStyle = AMA; g.strokeText('LA RANA', w / 2, h * .3); g.fillStyle = ROJO; g.fillText('LA RANA', w / 2, h * .3);
       [[.13, .3], [.87, .3]].forEach(e => { g.fillStyle = VERDE; g.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 20 : 46; g.lineTo(w * e[0] + Math.cos(a) * r, h * e[1] + Math.sin(a) * r); } g.fill(); });
     });
-    const ESP_H = TOP + 0.42 - BY1;
-    mesh(scene, new THREE.BoxGeometry(BW, ESP_H, 0.03), [rojoM, rojoM, amaM, rojoM, std({ map: espT, roughness: 0.45, metalness: 0, envMapIntensity: 0.6 }), rojoM], V(0, BY1 + ESP_H / 2, -MZ - 0.015));
+    const ESP_H = TOP + 0.42 - BY1, espM = std({ map: espT, roughness: 0.45, metalness: 0, envMapIntensity: 0.6 }); pintados.push(espM);
+    mesh(scene, new THREE.BoxGeometry(BW, ESP_H, 0.03), [rojoM, rojoM, amaM, rojoM, espM, rojoM], V(0, BY1 + ESP_H / 2, -MZ - 0.015));
     const pataG = new THREE.CylinderGeometry(0.03, 0.022, BY0, 12);
     [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(q => mesh(scene, pataG, maderaM, V(q[0] * (MX - 0.03), BY0 / 2, q[1] * (MZ - 0.03))));
     /* la tapa: tabla pintada con huecos de verdad */
@@ -417,12 +479,24 @@
     const tapaG = new THREE.ExtrudeGeometry(forma, { depth: 0.02, bevelEnabled: false, curveSegments: 28 });
     { const P = tapaG.attributes.position, U = tapaG.attributes.uv; for (let i = 0; i < P.count; i++) U.setXY(i, (P.getX(i) + MX) / (2 * MX), (P.getY(i) + MZ) / (2 * MZ)); }
     tapaG.rotateX(-Math.PI / 2);
-    mesh(scene, tapaG, laca({ map: tapaT, roughness: 0.38, envMapIntensity: 0.85, clearcoat: 0.55, clearcoatRoughness: 0.22 }), V(0, TOP - 0.02, 0), false).receiveShadow = true;
+    const tapaM = laca({ map: tapaT, roughness: 0.38, envMapIntensity: 0.85, clearcoat: 0.55, clearcoatRoughness: 0.22 }); pintados.push(tapaM);
+    mesh(scene, tapaG, tapaM, V(0, TOP - 0.02, 0), false).receiveShadow = true;
+    fotoReal(pintados, ['blue_painted_planks', 'green_rough_planks', 'distressed_painted_planks', 'weathered_planks'], { mapas: 'nr', rx: 1, rot: Math.PI / 2, normalScale: 0.9,
+      listo() { pintados.forEach(m => { m.roughness = Math.min(1, m.roughness * 1.75); if (m.clearcoat != null) m.clearcoatRoughness = 0.3; }); } }, vivas);
     const tuboT = tex(8, 64, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#5a3418'); gr.addColorStop(.5, '#170c06'); gr.addColorStop(1, '#040201'); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
     mesh(scene, unir(SUELO.map(c => { const r = c.tipo === 'molino' ? MOL.r : c.tipo === 'puente' ? 0.04 : HR; return [new THREE.CylinderGeometry(r, r, 0.12, 24, 1, true), M([c.x, TOP - 0.08, c.z])]; })), new THREE.MeshBasicMaterial({ map: tuboT, side: THREE.BackSide }), null, false);
     mesh(scene, new THREE.PlaneGeometry(2 * MX, 2 * MZ).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x030201 }), V(0, TOP - 0.139, 0), false);
     /* herrajes de bronce: aros de los huecos y puentes en una sola malla; el molinillo aparte porque gira */
-    const laton = std({ color: 0xd9a441, metalness: 1, roughness: 0.28, envMapIntensity: 1.4 });
+    /* metal de verdad: el brillo no es parejo. Mapa de aspereza con zonas pulidas por el roce, zonas opacas, rayones finos y picaduras */
+    const metalT = tex(512, 512, (g, w, h) => {
+      const r = azar(41); g.fillStyle = 'rgb(0,118,255)'; g.fillRect(0, 0, w, h);
+      for (let k = 0; k < 90; k++) { const x = r() * w, y = r() * h, q = 20 + r() * 80, v = r() < .5 ? 60 + r() * 40 : 150 + r() * 70, gr = g.createRadialGradient(x, y, 0, x, y, q); gr.addColorStop(0, 'rgba(0,' + (v | 0) + ',255,.5)'); gr.addColorStop(1, 'rgba(0,' + (v | 0) + ',255,0)'); g.fillStyle = gr; [-w, 0, w].forEach(ox => [-h, 0, h].forEach(oy => g.fillRect(x - q + ox, y - q + oy, 2 * q, 2 * q))); }
+      for (let k = 0; k < 500; k++) { const x = r() * w, y = r() * h, a = r() * TAU, l = 8 + r() * 60; g.strokeStyle = 'rgba(0,' + (r() < .6 ? 215 : 45) + ',255,' + (.15 + r() * .35).toFixed(2) + ')'; g.lineWidth = .6 + r() * .9; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); }
+      for (let k = 0; k < 900; k++) { g.fillStyle = 'rgba(0,' + (190 + r() * 60 | 0) + ',' + (160 + r() * 60 | 0) + ',' + (.2 + r() * .4).toFixed(2) + ')'; g.beginPath(); g.arc(r() * w, r() * h, .6 + r() * 1.8, 0, TAU); g.fill(); }
+    }, 2, 2);
+    metalT.encoding = THREE.LinearEncoding; vivas.push(metalT);
+    const metalReal = (m, k) => { if (m.flatShading || m.transparent || m.metalness < 0.75) return m; m.roughnessMap = metalT; m.metalnessMap = metalT; m.roughness = Math.min(1, m.roughness * (k || 2.1)); m.metalness = 1; return m; };
+    const laton = metalReal(std({ color: 0xd9a441, metalness: 1, roughness: 0.28, envMapIntensity: 1.4 }));
     const herr = [];
     SUELO.forEach(c => {
       if (c.tipo === 'puente') {
@@ -455,6 +529,7 @@
     const brillaRT = (dR.grietas || dR.lineas) ? tex(1024, 1024, (g, w, h) => { g.fillStyle = '#000'; g.fillRect(0, 0, w, h); OJ.semilla(123); dibujoRana(g, w, h, true); }) : null;
     const relieveT = tex(512, 512, (g, w, h) => { g.fillStyle = '#808080'; g.fillRect(0, 0, w, h); for (let k = 0; k < 1500; k++) { const x = rnd() * w, y = rnd() * h, r = 2 + rnd() * 5, c = g.createRadialGradient(x, y, 0, x, y, r); c.addColorStop(0, '#d0d0d0'); c.addColorStop(1, 'rgba(128,128,128,0)'); g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); } }); relieveT.encoding = THREE.LinearEncoding;
     const pielM = material(D_RANA, skR, pielT, brillaRT); if (!pielM.flatShading) { pielM.bumpMap = relieveT; pielM.bumpScale = 0.0016; }
+    if ((skR.id || 'bronce') === 'bronce' || skR.id === 'oro') { metalReal(pielM, 2.2); pielM.clearcoat = 0.12; }      // bronce fundido y sobado: sin laca, con el brillo disparejo del metal de verdad
     const pielD = pielM.userData.d, emBase = pielM.emissive.clone(), emInt = pielM.emissiveIntensity, ORO_C = new THREE.Color(0xffb52e);
     const ranaG = new THREE.Group(); ranaG.position.set(RANA.x, TOP, RANA.z); scene.add(ranaG);
     const rp = [], e = (rx, ry, rz, p, r, seg) => rp.push([esf(rx, ry, rz, seg || 18), M(p, r)]);
@@ -490,7 +565,7 @@
     rayos.visible = false;
 
     /* ---------------- argollas, mano y guía ---------------- */
-    const skA = estilo('rana.argollas', opt.argollas), argM = material(D_ARG, skA), argG = new THREE.TorusGeometry(AR, AT, argM.flatShading ? 8 : 18, argM.flatShading ? 14 : 56).rotateX(Math.PI / 2);
+    const skA = estilo('rana.argollas', opt.argollas), argM = metalReal(material(D_ARG, skA), 2), argG = new THREE.TorusGeometry(AR, AT, argM.flatShading ? 8 : 18, argM.flatShading ? 14 : 56).rotateX(Math.PI / 2);
     const argollas = []; for (let k = 0; k < 10; k++) { const m = mesh(scene, argG, argM, V(0, -5, 0)); m.visible = false; argollas.push({ m, est: 'libre', t: 0, de: V(0, 0, 0), n: 0 }); }
     if (skA.id === 'arcoiris') argollas.forEach((a, k) => { a.m.material = argM.clone(); a.m.material.color.setHSL(k / 6 % 1, 1, 0.45); });
     let orden = 0;
@@ -594,7 +669,7 @@
     };
 
     function sonar(ev) {
-      if (ev.tipo === 'cae' || ev.tipo === 'salto') OJ.snd.bola(ev.f); else if (ev.tipo === 'tabla') OJ.snd.tabla(); else if (ev.tipo === 'rana') OJ.snd.metal(); else if (ev.tipo === 'molino') { OJ.snd.bola(3); OJ.snd.metal(); } else OJ.snd.ficha();
+      if (ev.tipo === 'cae' || ev.tipo === 'salto') OJ.snd.argolla(Math.min(1, (ev.f || 1) / 3)); else if (ev.tipo === 'tabla') OJ.snd.tabla(); else if (ev.tipo === 'rana') OJ.snd.metal(); else if (ev.tipo === 'molino') { OJ.snd.bola(3); OJ.snd.metal(); } else OJ.snd.ficha();
       if (ev.tipo === 'rana' || ev.tipo === 'molino') { chBlanca.explotar(vuelo.ar.m.position, cero, 0.2, 1, 0.45); OJ.vib(15); }
     }
     function encuadrar(w, h) {
@@ -690,7 +765,7 @@
       tmp.copy(LK).lerp(FR, zoom * 0.75); cam.lookAt(tmp);
       if (cam.fov !== cam.userData.fov) { cam.fov = cam.userData.fov; cam.updateProjectionMatrix(); }
     };
-    view.dispose = function () { [relieveT, brillaRT, tuboT].forEach(t => { if (t) t.dispose(); }); if (foco.shadow.map) foco.shadow.map.dispose(); conf.dispose(); OJ.liberar(scene); };
+    view.dispose = function () { vivas.muerto = true; vivas.forEach(t => t.dispose()); sueltos.forEach(m => m.dispose()); [relieveT, brillaRT, tuboT].forEach(t => { if (t) t.dispose(); }); if (foco.shadow.map) foco.shadow.map.dispose(); conf.dispose(); OJ.liberar(scene); };
     view.update(0);
     return view;
   };

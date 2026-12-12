@@ -21,8 +21,18 @@ App Android WebView, todo offline, three.js r128 sin módulos (`www/lib/three.mi
 - Nada de llaves ni contraseñas en el repo. No hacer commit ni push: lo hace la sesión principal al revisar.
 
 ## Pruebas sin teléfono
-- puppeteer-core: `C:/Users/laura/AppData/Local/Temp/claude/417fef55de20489d/0f9f303c-eb8b-4d4b-912a-96395a19d360/scratchpad/pptr/node_modules`
+- puppeteer-core: `C:/Users/laura/Documents/HojaYa/marketing/tools/node_modules (require('.../puppeteer-core'))`
 - Chrome: `C:/Program Files/Google/Chrome/Application/chrome.exe` con `--use-angle=swiftshader --enable-unsafe-swiftshader --ignore-gpu-blocklist --allow-file-access-from-files`
 - Abrir `file:///C:/Users/laura/Documents/Orbe/OrbeJuegos/app/src/main/assets/www/index.html?captura=1&dpr=2[&juego=...]`, esperar `window.__listo` (timeout 300 s), `OJ.mudo = true`, cerrar la ayuda con `document.querySelector('.velo .btn')?.click()`.
 - Para probar una vista 3D suelta: abrir `index.html?captura=1&dpr=2`, quitar `.home`, `addScriptTag` con el archivo y `OJ.setGame(OJ.MiVista3D({...}))`.
 - **Para no bloquearse:** cada comando de consola termina en menos de 4 minutos (`timeout 220 node ...`), deviceScaleFactor 2, una página a la vez. Varias sesiones comparten la CPU: no lances pruebas en paralelo. Guarda tus scripts de prueba en tu carpeta temporal, no en el repo.
+
+## Texturas fotográficas y sonidos grabados (1.5)
+- Texturas reales CC0 de Poly Haven en `www/img/tex/<nombre>_diff|nor|rough|ao.jpg` (fuente: `C:/Users/laura/orbe-recursos/texturas/`, se copian con `orbe-recursos/scripts/copiar-texturas.py`).
+  Úsalas con `OJ.matFoto('brown_mud', repeticiones, { roughness, normalScale, color, fisico, clearcoat })` o `OJ.foto(nombre, rx, ry)` → { map, normalMap, roughnessMap, aoMap }.
+  `lana_diff/lana_nor` = piel de oveja (para el camuro).
+- Presupuesto de memoria del celular: máximo ~8 juegos de texturas fotográficas por escena; la superficie principal puede ser 2k, el resto 1k.
+- Sonidos grabados: `www/audio/*.ogg` + `js/sonidos.js` (OJ.SONIDOS). `OJ.snd.nombre(fuerza)` toca la grabación y si no hay, el sintetizado.
+  Nuevos: carta, baraja, moneda, aplauso, argolla, canica.
+- Modelos y animaciones descargados (CC0) en `C:/Users/laura/orbe-recursos/modelos/_x/` y convertidos a GLB en `orbe-recursos/glb/`.
+  GLTFLoader/SkeletonUtils r128 (sin módulos) en `orbe-recursos/three-r128/` por si hacen falta (copiar a `www/lib/`).
