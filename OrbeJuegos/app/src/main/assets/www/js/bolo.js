@@ -222,19 +222,12 @@
     const arenaM = OJ.matFoto('raked_dirt', 1, { roughness: 1, normalScale: 1.6 }); arenaM.envMapIntensity = 0.35;
 
     /* ---------------- la cancha: cielo, nubes, montañas, árboles, paredes, techo de zinc ---------------- */
-    // cielo de la tarde: azul arriba, dorado y brumoso en el horizonte
-    scene.background = tex(8, 512, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#4f86c6'); gr.addColorStop(.3, '#9dbbe0'); gr.addColorStop(.5, '#f3d2a6'); gr.addColorStop(.62, '#f6c58e'); gr.addColorStop(1, '#e9b884'); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
-    scene.fog = new THREE.Fog(0xeec9a0, 24, 95);
-    OJ.entorno(scene, '#f2cfa0', '#8a6a44', [{ p: [-14, 7, 8], w: 14, h: 6, c: 0xffd7a0, f: 4 }, { p: [10, 6, -10], w: 8, h: 6, c: 0xfff0dc, f: 1.2 }]);
-    const nubeT = tex(256, 128, (g, w, h) => {
-      for (let k = 0; k < 12; k++) { const x = w * (.18 + rnd() * .64), y = h * (.55 + rnd() * .18) - Math.sin(x / w * Math.PI) * h * .14, r = h * (.16 + rnd() * .2), gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.6, 'rgba(255,255,255,.8)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 6.3); g.fill(); }
-    });
-    const nubes = []; for (let i = 0; i < 6; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: nubeT, transparent: true, depthWrite: false, fog: false, opacity: .95 })); s.position.set(-40 + i * 16 + rnd() * 6, 9 + rnd() * 8, -70 - rnd() * 10); s.scale.set(22, 11, 1); scene.add(s); nubes.push(s); }
-    [[-60, 11, '#5f8fa0'], [-48, 7, '#4f8a5e']].forEach(m => {      // montañas a lo lejos
-      const g = new THREE.PlaneGeometry(160, m[1], 80, 1), pa = g.attributes.position;
-      for (let i = 0; i < pa.count; i++) if (pa.getY(i) > 0) pa.setY(i, pa.getY(i) * (.55 + .3 * Math.sin(pa.getX(i) * .07 + m[1]) + .15 * Math.sin(pa.getX(i) * .21)));
-      mesh(scene, g, new THREE.MeshBasicMaterial({ color: m[2] }), V(0, m[1] / 2 - 1, m[0]), false);
-    });
+    // día de verdad: cielo fotográfico (HDRI de Poly Haven, CC0) con el sol alto a la izquierda; sus reflejos y su luz salen del mismo cielo
+    const E = OJ.Tejo.escena;
+    OJ.entorno(scene, '#a9c0d8', '#7a6a52', [{ p: [-12, 14, 10], w: 10, h: 10, c: 0xfff2e0, f: 3 }]);
+    E.cielo(scene, 'bolo', 150);
+    scene.fog = new THREE.Fog(0xffffff, 30, 260); scene.fog.color.setRGB(0.47, 0.56, 0.6);
+    const nubes = [];
     const sueloM = OJ.matFoto('1k/dirt', 1, { roughness: 1, normalScale: 1.3, color: 0xe6d6c0 }); sueloM.envMapIntensity = 0.35;
     const suelo = mesh(scene, F.uvM(new THREE.PlaneGeometry(40, 60), 40, 60, 2.4), sueloM, V(0, -0.005, -2), false);
     suelo.rotation.x = -Math.PI / 2; suelo.receiveShadow = true;
@@ -243,11 +236,11 @@
     CARRILES.forEach(cx => {
       const a = mesh(scene, F.uvM(new THREE.PlaneGeometry(1.62, LARGO), 1.62, LARGO, 1.7, cx * 0.37), arenaM, V(cx, 0.004, ZC), false); a.rotation.x = -Math.PI / 2; a.receiveShadow = true;
       [-1, 1].forEach(sx => {        // bordillos de concreto pintados por tramos amarillos y rojos
-        for (let z = ZLIN + 0.2, k = 0; z > ZM - 0.4; z -= 0.5, k++) partes.push([OJ.cajaRedonda(0.17, 0.13, 0.47, 0.05, 2), k % 2 ? 0x9a2a3a : 0xf2c21a, M([cx + sx * (LW + 0.09), 0.06, z - 0.25])]);
+        for (let z = ZLIN + 0.2, k = 0; z > ZM - 0.4; z -= 0.5, k++) partes.push([OJ.cajaRedonda(0.17, 0.13, 0.47, 0.022, 2), k % 2 ? [0x7a2c2c, 0x83312e, 0x6e2a2a][k % 3] : [0xc39a38, 0xb88f30, 0xcba443][k % 3], M([cx + sx * (LW + 0.09), 0.06, z - 0.25])]);
       });
       partes.push([new THREE.BoxGeometry(1.6, 0.62, 0.5), 0x3d4b5c, M([cx, 0.31, ZM - 0.25])]);      // matachero
     });
-    for (let x = -5.3, k = 0; x < 5.3; x += 0.8, k++) partes.push([OJ.cajaRedonda(0.78, 0.16, 0.3, 0.04, 2), k % 2 ? 0x9a2a3a : 0xf2c21a, M([x + 0.4, 0.08, ZLIN + 0.45])]);
+    for (let x = -5.3, k = 0; x < 5.3; x += 0.8, k++) partes.push([OJ.cajaRedonda(0.78, 0.16, 0.3, 0.02, 2), k % 2 ? 0x7a2c2c : 0xc39a38, M([x + 0.4, 0.08, ZLIN + 0.45])]);
     [-5.4, 5.4].forEach(x => [-9, -1, 7].forEach(z => partes.push([new THREE.CylinderGeometry(0.055, 0.06, 3.6, 12), 0x2e3238, M([x, 1.8, z])])));
     [-3.15, -1.05, 1.05, 3.15].forEach(x => partes.push([new THREE.CylinderGeometry(0.04, 0.045, 3.6, 12), 0x2e3238, M([x, 1.8, ZM - 0.9])]));      // postes del fondo, entre carriles
     [-9, -5, -1, 3, 7].forEach(z => partes.push([new THREE.BoxGeometry(11.2, 0.12, 0.08), 0x3a3f46, M([0, 3.45 + (z + 9) * 0.012, z])]));
@@ -282,31 +275,34 @@
     mesh(scene, new THREE.PlaneGeometry(1.9, 0.45), std({ map: OJ.signTex('BOLO CRIOLLO', '#16406a', '#f2c21a', '#fff3c4', '800 150px "Baloo 2", sans-serif'), roughness: .9 }), V(0, 2.2, ZM - 1.59), false);
     { const w2 = mesh(scene, F.uvM(new THREE.PlaneGeometry(22, 2.6), 22, 2.6, 2.6), paredM, V(5.9, 1.3, -1), false); w2.rotation.y = -Math.PI / 2; }
     // techo de lámina pintada de rojo, con óxido (foto real)
-    const techoM = OJ.matFoto('1k/rusty_painted_metal', 1, { roughness: 1, metalness: .35, normalScale: 1.2, color: 0xd8cfc8 }); techoM.side = THREE.DoubleSide;
-    const techo = mesh(scene, F.uvM(new THREE.PlaneGeometry(12, 22), 12, 22, 2.2), techoM, V(0, 3.55, -1), false);
+    // techo de zinc ondulado de verdad (la onda está en la geometría): lámina galvanizada vieja con manchas de óxido
+    const techoM = F.matPintado('1k/rusty_painted_metal', (g, w, h, foto) => {
+      if (!foto) { g.fillStyle = '#8e8f8c'; g.fillRect(0, 0, w, h); return; }
+      F.pintura('#8f918e')(g, w, h, foto);
+      const r = azar(43); g.globalCompositeOperation = 'multiply';
+      for (let k = 0; k < 26; k++) { const x = r() * w, y = r() * h, q = 20 + r() * 90, gr = g.createRadialGradient(x, y, 0, x, y, q); gr.addColorStop(0, 'rgba(150,84,40,.75)'); gr.addColorStop(1, 'rgba(150,84,40,0)'); g.fillStyle = gr; g.fillRect(x - q, y - q, 2 * q, 2 * q); }
+      for (let k = 0; k < 40; k++) { g.fillStyle = 'rgba(120,70,40,.35)'; g.fillRect(r() * w, r() * h, 2 + r() * 3, 30 + r() * 160); }      // chorreones de óxido
+      g.globalCompositeOperation = 'source-over';
+    }, { roughness: .75, metalness: .55, normalScale: .8 });
+    techoM.side = THREE.DoubleSide; techoM.envMapIntensity = .6;
+    const techoG = F.uvM(new THREE.PlaneGeometry(12, 22, 316, 1), 12, 22, 2.2);
+    { const pa = techoG.attributes.position; for (let i = 0; i < pa.count; i++) pa.setZ(i, Math.sin(pa.getX(i) * Math.PI * 2 / 0.076) * 0.009); techoG.computeVertexNormals(); }
+    const techo = mesh(scene, techoG, techoM, V(0, 3.55, -1), false);
     techo.rotation.x = Math.PI / 2 + 0.012;
-    // árboles con dos tonos de verde: copas abultadas, oscuras abajo y claras arriba
-    const copa = (r, x, y, z, c0, c1) => {
-      const g = new THREE.SphereGeometry(r, 14, 10), pp = g.attributes.position, col = new Float32Array(pp.count * 3), a = T.lin(c0), b = T.lin(c1);
-      for (let i = 0; i < pp.count; i++) {
-        const vx = pp.getX(i) / r, vy = pp.getY(i) / r, vz = pp.getZ(i) / r, k = 1 + 0.16 * Math.sin(vx * 5.1 + x) * Math.sin(vy * 4.3 + z) + 0.09 * Math.sin(vz * 6.7 + vx * 3);
-        pp.setXYZ(i, vx * k * r, vy * k * r * .9, vz * k * r); const t = clamp(.42 + vy * .5 + (k - 1) * 1.6, 0, 1);
-        col[i * 3] = a.r + (b.r - a.r) * t; col[i * 3 + 1] = a.g + (b.g - a.g) * t; col[i * 3 + 2] = a.b + (b.b - a.b) * t;
-      }
-      g.setAttribute('color', new THREE.BufferAttribute(col, 3)); return [g, null, M([x, y, z])];
-    };
-    { const p = []; for (let i = 0; i < 30; i++) { const izq = i < 12, x = izq ? -8 - rnd() * 6 : -8 + (i - 12) * 1.0 + rnd(), z = izq ? -10 + i * 1.8 : ZM - 4 - rnd() * 5, r = 1.2 + rnd() * 1.3;
-      p.push(copa(r, x, 2.6 + rnd() * 2, z, ['#1f5220', '#27602a', '#1b4a1e', '#2c6a2c'][i % 4], ['#4f9a3c', '#5ca646', '#468f38', '#68b04e'][i % 4]));
-      p.push(copa(r * .7, x + r * .4, 3.2 + rnd() * 2, z + r * .3, ['#2f6f2a', '#2a6427'][i % 2], ['#7cbc58', '#6aae4a'][i % 2])); }
-      mesh(scene, T.unir(p), std({ vertexColors: true, roughness: 1, map: F.follaje(), bumpMap: F.follaje(), bumpScale: .04 }), null, false); }
-
+    // árboles de verdad (fotogramétricos, horneados con la luz de este cielo) al lado abierto y detrás de la pared del fondo
+    E.arboles(scene, [
+      ['b_island01_a', -9, -6, 6.4], ['b_small02_a', -11.5, -1, 7.2], ['b_island02_a', -9.5, 4.5, 5.2], ['b_island01_a', -13, 9, 7], ['b_small02_a', -8.5, -12.5, 7.4],
+      ['b_island02_a', -3.5, ZM - 5.5, 6.2, 0xe8ecea], ['b_island01_a', 1.5, ZM - 7.5, 7.6, 0xe4e9e8], ['b_small02_a', 6, ZM - 5, 7.8], ['b_island02_a', 9.5, ZM - 8.5, 6.4, 0xe0e6e6],
+      ['b_island01_a', -14, ZM - 10, 8.5, 0xdfe5e6], ['b_small02_a', 13, ZM - 13, 8.6, 0xdae2e4],
+    ], V(0, 1.72, 11.9));
     /* ---------------- luz: sol de la tarde que entra por el lado abierto ---------------- */
     // sol bajo y dorado que entra por el lado abierto: sombras largas y cálidas; el cielo rellena las sombras de azul
-    scene.add(new THREE.HemisphereLight(0xcfe0ff, 0x7a5a36, 0.38));
-    const sol = new THREE.DirectionalLight(0xffc98a, 2.35); sol.position.set(-7, 5, 6); scene.add(sol.target);
+    scene.add(new THREE.HemisphereLight(0xcfe0ff, 0x7a5a36, 0.16));
+    const SOLD = V(-0.76, 0.84, 0.65).normalize();      // el sol del HDRI (alto, a la izquierda; un poco más bajo para que entre bajo el techo)
+    const sol = new THREE.DirectionalLight(0xffffff, 2.6); sol.color.setRGB(1, 0.93, 0.84); sol.position.copy(SOLD).multiplyScalar(9); scene.add(sol.target);
     sol.castShadow = true; sol.shadow.mapSize.set(1024, 1024); Object.assign(sol.shadow.camera, { left: -3.4, right: 3.4, top: 3.4, bottom: -3.4, near: 1, far: 25 }); sol.shadow.bias = -0.0006; sol.shadow.normalBias = 0.02;
     scene.add(sol);
-    const relleno = new THREE.DirectionalLight(0xbcd2ff, 0.28); relleno.position.set(3, 3, 14); scene.add(relleno);
+    const relleno = new THREE.DirectionalLight(0xbcd2ff, 0.18); relleno.position.set(3, 3, 14); scene.add(relleno);
 
     /* ---------------- personas: el garitero y el público ---------------- */
     function persona(ropa, pos, rotY) {
@@ -474,11 +470,10 @@
     /* ---------------- público realista (OJ.Gente): baila cuando alguien gana; el ganador recibe el camuro ---------------- */
     const ZP = ZM - 1.05;
     const gente = F.multitud(scene, [
-      { m: 'campesina', x: -2.3, z: ZP, ry: 0.15, alto: 1.62 }, { m: 'abe_anciano', x: -3.35, z: ZP - 0.25, ry: 0.3, alto: 1.66 },
-      { m: 'timmy_nino', x: 1.95, z: ZP + 0.1, ry: -0.2, alto: 1.18 }, { m: 'martha_anciana', x: 2.75, z: ZP - 0.15, ry: -0.25, alto: 1.6 },
-      { m: 'megan', x: 3.7, z: ZP, ry: -0.35, alto: 1.68 }, { m: 'abe_anciano', x: -1.35, z: ZP - 0.35, ry: 0.1, alto: 1.74, vel: 0.9 },
-      { m: 'campesina', x: 4.55, z: ZP - 0.3, ry: -0.5, alto: 1.7, vel: 1.1 }, { m: 'megan', x: -4.3, z: ZP - 0.2, ry: 0.45, alto: 1.6, vel: 0.95 },
-      { m: 'remy', x: 0.8, z: ZLIN - 0.1, ry: 0.45, fijo: true, gana: 0 }, { m: 'claire', x: 0.8, z: ZLIN - 0.1, ry: 0.45, fijo: true, gana: 1 },
+      { m: 'david', x: -2.3, z: ZP, ry: 0.15, alto: 1.78 }, { m: 'kate', x: -3.35, z: ZP - 0.25, ry: 0.3, alto: 1.64 },
+      { m: 'josh', x: 1.95, z: ZP + 0.1, ry: -0.2, alto: 1.76 }, { m: 'louise', x: 2.75, z: ZP - 0.15, ry: -0.25, alto: 1.62 },
+      { m: 'leonard', x: 3.7, z: ZP, ry: -0.35, alto: 1.75, vel: 0.95 }, { m: 'elizabeth', x: -1.35, z: ZP - 0.35, ry: 0.1, alto: 1.66, vel: 0.9 },
+      { m: 'jugador_hombre', x: 0.8, z: ZLIN - 0.1, ry: 0.45, fijo: true, gana: 0, alto: 1.75 }, { m: 'jugador_mujer', x: 0.8, z: ZLIN - 0.1, ry: 0.45, fijo: true, gana: 1, alto: 1.65 },
     ], ['quieto', 'saludar', 'llorar', 'samba', 'hiphop', 'dance', 'capoeira'], M2 => {
       publico.forEach(g => { g.visible = false; });
       M2.lista.forEach(p => { if (p.def.fijo) p.g.visible = false; });
@@ -939,7 +934,7 @@
       shake *= Math.pow(0.01, dt);
       // sombras nítidas donde está la acción: la luz sigue a la bola o a los palos
       const fz = foco ? clamp(foco.z, PINZ[2], ZLIN) : (st.fase === 'apunta' ? ZLIN - 1 : PINZ[1]);
-      sol.target.position.set(0, 0, fz); sol.position.set(-7, 5, fz + 6); sol.target.updateMatrixWorld();
+      sol.target.position.set(0, 0, fz); sol.position.set(SOLD.x * 9, SOLD.y * 9, fz + SOLD.z * 9); sol.target.updateMatrixWorld();
       // cámara: detrás del lanzador, sigue la bola, se acerca a los palos en la jugada y muestra la repetición de lado
       let kc = 3;
       if (st.fase === 'repe') { camPD.copy(CAMR); camLD.copy(LOOKR); kc = 6; }

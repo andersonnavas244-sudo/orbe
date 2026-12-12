@@ -154,7 +154,7 @@
   /*
    * Gente realista (OJ.Gente, personajes de Mixamo con animaciones) para el público y los jugadores. Se carga en segundo
    * plano: mientras tanto, o si no hay modelos, siguen los personajes hechos por código (se esconden al llegar los reales).
-   * defs: [{ m: 'claire', x, z, ry, alto, reposo: 'quieto' | 'sentado', padre, sombra, vel }]
+   * defs: [{ m: 'kate', x, z, ry, alto, reposo: 'quieto' | 'sentado', padre, sombra, vel }]
    */
   function multitud(scene, defs, anims, alListo) {
     const M = { lista: [], listo: false, muerto: false };
@@ -197,6 +197,98 @@
     }, 3, 2);
     follajeT._fija = true;
     return follajeT;
+  }
+
+  /* ---------- escenario fotográfico (también lo usa el bolo criollo) ----------
+     Cielos: HDRI reales de Poly Haven (CC0) pasados a JPG ya con el mismo tonemapping ACES del juego.
+     Árboles: modelos fotogramétricos de Poly Haven (CC0) horneados a tarjetas con la luz del sol de ese cielo (impostores).
+     Matas: pasto, helechos y ortigas fotogramétricos horneados a un atlas; se dibujan instanciados y reciben luz y sombras. */
+  const ESC = 'img/escenario/';
+  function texEsc(url, alCargar) {
+    const t = new THREE.TextureLoader().load(ESC + url, alCargar, undefined, () => {});
+    t.encoding = THREE.sRGBEncoding; t.anisotropy = OJ.aniso || 4; return t;
+  }
+  /* Cielo: cúpula completa (baja resolución) + ventana nítida de 140° hacia el frente (−z, de +60° a −10° de altura).
+     Se dibuja tal cual (sin niebla ni tonemapping). El entorno (reflejos y luz del cielo) sale del mismo HDRI. */
+  function cielo(scene, nombre, radio) {
+    const g = new THREE.Group(); g.name = 'cielo';
+    const mat = url => new THREE.MeshBasicMaterial({ map: texEsc(url), side: THREE.BackSide, fog: false, toneMapped: false, depthWrite: false });
+    const bajo = new THREE.Mesh(new THREE.SphereGeometry(radio, 48, 24), mat(nombre + '_cielo_bajo.jpg'));
+    const alto = new THREE.Mesh(new THREE.SphereGeometry(radio * 0.97, 64, 32, Math.PI * 2 * (0.75 - 70 / 360), Math.PI * 2 * 140 / 360, Math.PI * 30 / 180, Math.PI * 70 / 180), mat(nombre + '_cielo.jpg'));
+    bajo.renderOrder = -2; alto.renderOrder = -1; bajo.frustumCulled = alto.frustumCulled = false;
+    g.add(bajo, alto); scene.add(g); scene.background = null;
+    const t = texEsc(nombre + '_entorno.jpg', () => {
+      if (!scene.userData.envRT) { t.dispose(); return; }      // el juego ya se cerró
+      t.mapping = THREE.EquirectangularReflectionMapping;
+      const pm = new THREE.PMREMGenerator(OJ.R), rt = pm.fromEquirectangular(t); pm.dispose(); t.dispose();
+      scene.userData.envRT.dispose(); scene.environment = rt.texture; scene.userData.envRT = rt;
+    });
+    return g;
+  }
+  /* Árboles horneados: [ancho, alto, x0, y0] del recuadro de la foto en metros (el tronco está en x = 0, el piso en y = 0) */
+  const ARBOLES = { t_island01_a: [4.948, 5.229, -2.441, -0.121], t_island01_b: [6.829, 5.229, -3.582, -0.121], t_island02_a: [4.376, 3.547, -2.136, -0.085],
+    t_island02_b: [5.548, 3.544, -3.144, -0.085], t_small02_a: [3.033, 4.74, -1.367, -0.115], t_jacaranda_a: [25.409, 20.248, -13.416, -0.536],
+    b_island01_a: [4.948, 5.229, -2.441, -0.121], b_island02_a: [4.376, 3.547, -2.136, -0.085], b_small02_a: [3.033, 4.74, -1.367, -0.115] };
+  /* lista: [[nombre, x, z, alto en metros, tono]] → tarjetas que miran hacia «ojo»; una llamada de dibujo por foto */
+  function arboles(scene, lista, ojo) {
+    const por = {};
+    lista.forEach(a => (por[a[0]] = por[a[0]] || []).push(a));
+    Object.keys(por).forEach(n => {
+      const d = ARBOLES[n];
+      const m = new THREE.MeshBasicMaterial({ map: texEsc(n + '.webp'), alphaTest: 0.5, side: THREE.DoubleSide, vertexColors: true });
+      m.color.setScalar(2);      // la foto se guardó a la mitad de la luz (para no quemar los brillos)
+      const g = unir(por[n].map(a => {
+        const s = a[3] / (d[1] + d[3]), w = d[0] * s, h = d[1] * s, ry = Math.atan2(ojo.x - a[1], ojo.z - a[2]);
+        return [new THREE.PlaneGeometry(w, h).translate(d[2] * s + w / 2, d[3] * s + h / 2 - 0.05, 0), a[4] || 0xffffff, M([a[1], 0, a[2]], [0, ry, 0])];
+      }));
+      const o = new THREE.Mesh(g, m); o.name = 'arboles'; scene.add(o);
+    });
+  }
+  /* Matas del atlas (celdas de 3×3; ancho en metros de cada foto) */
+  const MATAS = { helecho: [0, 1.01], helecho2: [1, 0.892], grama: [2, 0.323], grama2: [3, 0.29], pajon: [4, 0.267], pajon2: [5, 0.324], pajon3: [6, 0.411], ortiga: [7, 0.221], ortiga2: [8, 0.134] };
+  let matasT = null;
+  /* puntos: { tipo: [[x, z, escala, giro, tono], ...] } → un InstancedMesh por tipo, dos tarjetas cruzadas con la normal hacia arriba
+     (se iluminan como el piso y les caen las sombras), más oscuras en la base */
+  function matas(scene, puntos) {
+    if (!matasT) { matasT = texEsc('matas.webp'); matasT._fija = true; }
+    const mat = new THREE.MeshStandardMaterial({ map: matasT, alphaTest: 0.42, roughness: 1, vertexColors: true, envMapIntensity: 0.8 });
+    const c = new THREE.Color(), o = new THREE.Object3D(), out = [];
+    Object.keys(puntos).forEach(tipo => {
+      const P = puntos[tipo]; if (!P.length) return;
+      const [k, w] = MATAS[tipo], u0 = (k % 3) / 3, v1 = 1 - Math.floor(k / 3) / 3, du = 1 / 3;
+      const partes = [];
+      [0, Math.PI / 2].forEach(a => [0, Math.PI].forEach(b => {
+        const q = new THREE.PlaneGeometry(w, w).translate(0, w / 2, 0), uv = q.attributes.uv, n = q.attributes.normal, col = new Float32Array(uv.count * 3);
+        for (let i = 0; i < uv.count; i++) {
+          const x = uv.getX(i), y = uv.getY(i); uv.setXY(i, u0 + (b ? 1 - x : x) * du, v1 - du + y * du); n.setXYZ(i, 0, 1, 0);
+          const sh = .5 + .5 * y; col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = sh;
+        }
+        q.setAttribute('color', new THREE.BufferAttribute(col, 3)); q.rotateY(a + b);
+        partes.push([q, null]);
+      }));
+      const geo = unir(partes), im = new THREE.InstancedMesh(geo, mat, P.length);
+      P.forEach((p, i) => {
+        o.position.set(p[0], 0, p[1]); o.rotation.set(0, p[3] || 0, 0); o.scale.setScalar(p[2] || 1); o.updateMatrix(); im.setMatrixAt(i, o.matrix);
+        im.setColorAt(i, c.setHex(p[4] || 0xffffff));
+      });
+      im.receiveShadow = true; im.frustumCulled = false; im.name = 'matas'; scene.add(im); out.push(im);
+    });
+    return out;
+  }
+  /* Utilería fotogramétrica (sillas plásticas, canastas de cerveza, mesa): modelos/escenario/<m>.gltf
+     lista: [{ m, x, y, z, ry, s }]. Se carga en segundo plano; si el juego ya se cerró, no se agrega. */
+  function utileria(scene, lista, vivo) {
+    if (!THREE.GLTFLoader) return Promise.resolve();
+    const nombres = []; lista.forEach(d => { if (nombres.indexOf(d.m) < 0) nombres.push(d.m); });
+    return Promise.all(nombres.map(n => new Promise(ok => new THREE.GLTFLoader().load('modelos/escenario/' + n + '.gltf', ok, undefined, () => ok(null))))).then(gs => {
+      if (!vivo()) { gs.forEach(g => g && OJ.liberar(g.scene)); return; }
+      lista.forEach(d => {
+        const g = gs[nombres.indexOf(d.m)]; if (!g) return;
+        const o = g.scene.clone(true); o.position.set(d.x, d.y || 0, d.z); o.rotation.set(d.rx || 0, d.ry || 0, d.rz || 0); o.scale.setScalar(d.s || 1);
+        o.traverse(q => { if (q.isMesh) { q.castShadow = d.sombra !== false; q.receiveShadow = true; [].concat(q.material).forEach(m => { if (m.map) m.map.anisotropy = OJ.aniso || 4; if (d.color != null) m.color.setHex(d.color); }); } });
+        scene.add(o);
+      });
+    });
   }
 
   /* La acción de una animación ya puesta en el personaje (para manejar su tiempo a mano) */
@@ -267,92 +359,53 @@
     const conNombre = i => opt.modo !== 'ia' && !!propio[i];
     const esIA = t => opt.demo || (opt.modo === 'ia' && t === 1);
     const rnd = OJ.rnd, extra = [];
-    const colM = std({ vertexColors: true, roughness: .8 }), vegM = std({ vertexColors: true, roughness: 1, side: THREE.DoubleSide, map: follaje(), bumpMap: follaje(), bumpScale: .04 });
+    const colM = std({ vertexColors: true, roughness: .8 });
 
     /* ---------------- paisaje ---------------- */
     OJ.semilla(7);
-    // atardecer: cielo azul profundo arriba que se vuelve durazno y dorado en el horizonte, con bruma cálida
-    scene.background = tex(8, 512, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#2c4f93'); gr.addColorStop(.14, '#5a7fc0'); gr.addColorStop(.26, '#c9a6b4'); gr.addColorStop(.34, '#f5b98a'); gr.addColorStop(.42, '#ffd9a6'); gr.addColorStop(1, '#ffd9a6'); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
-    scene.fog = new THREE.Fog(0xf2c39a, 22, 150);
-    OJ.entorno(scene, '#6f8fd0', '#6b4c30', [{ p: [-30, 7, -10], w: 26, h: 10, c: 0xffb067, f: 6 }, { p: [10, 25, 10], w: 20, h: 20, c: 0xbfd0ff, f: 1.2 }]);
-    { const sol0 = sprite(scene, 0xffc27a, V(-95, 11, -150), 70, .55, true), sol1 = sprite(scene, 0xfff0d0, V(-95, 11, -150), 16, .9, true); sol0.material.fog = sol1.material.fog = false; }      // el sol bajando detrás de las montañas
+    // la tarde de verdad: cielo fotográfico (HDRI con el sol bajo a la derecha, detrás del que lanza) y bruma azulada a lo lejos
+    // (el entorno de estudio queda mientras carga la foto del cielo)
+    OJ.entorno(scene, '#6f8fb8', '#4a4436', [{ p: [22, 6, 12], w: 16, h: 6, c: 0xffc080, f: 4 }]);
+    cielo(scene, 'tejo', 225);
+    scene.fog = new THREE.Fog(0xffffff, 28, 300); scene.fog.color.setRGB(0.2, 0.29, 0.4);
     const pastoG = new THREE.PlaneGeometry(300, 300, 40, 40);
     { const p = pastoG.attributes.position, c = new Float32Array(p.count * 3);
       for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), k = .84 + .2 * Math.sin(x * .11 + 1.3) * Math.sin(y * .13) + .1 * Math.sin(x * .37 + y * .29); c[i * 3] = k * 1.03; c[i * 3 + 1] = k; c[i * 3 + 2] = k * .88; }
       pastoG.setAttribute('color', new THREE.BufferAttribute(c, 3)); }
     // pasto: foto real (CC0) repetida cada 3 m, con manchas de color grandes para que no se note la repetición
-    const pastoM = OJ.matFoto('1k/leafy_grass', 100, { roughness: 1, normalScale: 1.4 }); pastoM.vertexColors = true; pastoM.envMapIntensity = .5;
+    const pastoM = OJ.matFoto('1k/leafy_grass', 100, { roughness: 1, normalScale: 1.4, color: 0xa8b890 }); pastoM.vertexColors = true; pastoM.envMapIntensity = .8;
     const pasto = mesh(scene, pastoG, pastoM, V(0, -0.01, -60), false);
     pasto.rotation.x = -Math.PI / 2; pasto.receiveShadow = true;
     // la pista y el patio: tierra roja apisonada (foto real), en metros para que no se estire
     const tierraM = OJ.matFoto('1k/red_dirt_mud_01', 1, { roughness: 1, normalScale: 1.5, color: 0xf0ddd0 }); tierraM.envMapIntensity = .45;
     const pista = mesh(scene, uvM(new THREE.PlaneGeometry(3.0, 14), 3, 14, 2.2), tierraM, V(0, 0.004, 4.4), false); pista.rotation.x = -Math.PI / 2; pista.receiveShadow = true;
     const patio = mesh(scene, uvM(new THREE.PlaneGeometry(11, 7), 11, 7, 2.2, .3, .1), tierraM, V(0, 0.002, -1.1), false); patio.rotation.x = -Math.PI / 2; patio.receiveShadow = true;
-    [-1.62, 1.62].forEach(x => mesh(scene, OJ.cajaRedonda(0.16, 0.08, 11, 0.03, 2), std({ color: 0xd8d2c4, roughness: .9 }), V(x, 0.03, 6.2)));
-    { const p = []; for (let i = 0; i < 30; i++) { const r = 0.02 + rnd() * 0.03; p.push([esf(r, r * .7, r * 1.2, 7, 5), [0x8a6a4a, 0x9c8468, 0x6f5238][i % 3], M([(rnd() - .5) * 2.6, 0.012, 1.5 + rnd() * 8])]); } mesh(scene, unir(p), colM); }
-    // matas de pasto y florecitas al borde de la pista (una sola llamada de dibujo, sin luces ni sombras)
-    { const r = azar(23), mataT = tex(256, 128, (g, w, h) => {
-        g.clearRect(0, 0, w, h); g.lineCap = 'round';
-        for (let k = 0; k < 70; k++) { const x = w * (.08 + r() * .84), a = 30 + r() * 85, d = (r() - .5) * 46, gr = g.createLinearGradient(0, h, 0, h - a); gr.addColorStop(0, '#2f6f26'); gr.addColorStop(.6, ['#4c9a38', '#5aa844', '#3f8a30'][k % 3]); gr.addColorStop(1, ['#9fd06a', '#84c058', '#b4d878'][k % 3]); g.strokeStyle = gr; g.lineWidth = 2.2 + r() * 2.6; g.beginPath(); g.moveTo(x, h + 2); g.quadraticCurveTo(x + d * .2, h - a * .6, x + d, h - a); g.stroke(); }
-        for (let k = 0; k < 5; k++) { const x = w * (.15 + r() * .7), y = h * (.25 + r() * .35); g.fillStyle = k % 2 ? '#fff6c8' : '#ffd84a'; for (let q = 0; q < 5; q++) { g.beginPath(); g.arc(x + Math.cos(q * 1.257) * 4, y + Math.sin(q * 1.257) * 4, 3, 0, 6.3); g.fill(); } g.fillStyle = '#e88a1a'; g.beginPath(); g.arc(x, y, 2.2, 0, 6.3); g.fill(); }
-      });
-      const q1 = new THREE.PlaneGeometry(0.5, 0.25).translate(0, 0.12, 0), q2 = q1.clone().rotateY(Math.PI / 2), mataG = unir([[q1, 0xffffff], [q2, 0xffffff]]);
-      const N = 620, matas = new THREE.InstancedMesh(mataG, new THREE.MeshBasicMaterial({ map: mataT, alphaTest: 0.5, side: THREE.DoubleSide }), N), o = new THREE.Object3D(), c = new THREE.Color();
+    { const bm = OJ.matFoto('1k/plastered_wall_02', 1, { roughness: 1, normalScale: 1.6, color: 0xb9b2a4 }); bm.envMapIntensity = .8;      // bordillos de cemento gastado
+      [-1.62, 1.62].forEach(x => mesh(scene, OJ.cajaRedonda(0.16, 0.08, 11, 0.03, 2), bm, V(x, 0.03, 6.2))); }
+    { const p = []; for (let i = 0; i < 30; i++) { const r = 0.01 + rnd() * 0.018; p.push([esf(r, r * .6, r * 1.2, 7, 5), [0x5e554b, 0x6f655a, 0x4c443c][i % 3], M([(rnd() - .5) * 2.6, 0.006, 1.5 + rnd() * 8])]); } mesh(scene, unir(p), colM); }
+    // matas fotográficas al borde de la pista y alrededor del patio (pasto, pajonal, helechos y ortigas), instanciadas
+    { const r = azar(23), P = { grama: [], grama2: [], pajon: [], pajon2: [], pajon3: [], helecho: [], helecho2: [], ortiga: [], ortiga2: [] }, tipos = Object.keys(P);
+      const N = OJ.HD ? 900 : 380, peso = [5, 5, 3, 3, 2, 1, 1, 1.4, 1.4], tot = peso.reduce((s, x) => s + x, 0);
       for (let i = 0; i < N; i++) {
         let x, z, t = 0;
-        do { const borde = r() < .4, s = r() < .5 ? -1 : 1; x = s * (borde ? 1.74 + r() * .5 : 1.8 + Math.pow(r(), 1.6) * 7.5); z = borde ? 0.8 + r() * 10.6 : -4.2 + r() * 15.6; }
+        do { const borde = r() < .45, s = r() < .5 ? -1 : 1; x = s * (borde ? 1.7 + r() * .5 : 1.8 + Math.pow(r(), 1.6) * 8.5); z = borde ? 0.8 + r() * 11.5 : -5 + r() * 17.5; }
         while (++t < 20 && ((Math.abs(x) < 5.6 && z < 2.5 && z > -4.6) || (x < -1.5 && x > -3.4 && z < -0.2)));
-        const e = .4 + r() * .6; o.position.set(x, 0, z); o.rotation.y = r() * 3.14; o.scale.set(e, e * (.7 + r() * .7), e); o.updateMatrix(); matas.setMatrixAt(i, o.matrix);
-        const k = .62 + r() * .26; matas.setColorAt(i, c.setRGB(k * (.95 + r() * .12), k, k * .9));
+        let q = r() * tot, k = 0; while (q > peso[k]) q -= peso[k++];
+        const tipo = tipos[k], esc = (tipo.startsWith('helecho') ? .45 + r() * .4 : .8 + r() * .7) * (Math.abs(x) < 2.3 ? .85 : 1.1);
+        const v = .82 + r() * .3; P[tipo].push([x, z, esc, r() * 6.28, new THREE.Color(v * (.96 + r() * .1), v, v * (.86 + r() * .12)).getHex()]);
       }
-      matas.frustumCulled = false; scene.add(matas); }
+      matas(scene, P); }
     // sombra de contacto pintada bajo el cajón y la banca del kiosco
     const sombraT = tex(128, 128, (g, w, h) => { const gr = g.createRadialGradient(64, 64, 8, 64, 64, 64); gr.addColorStop(0, 'rgba(20,10,4,.62)'); gr.addColorStop(.55, 'rgba(20,10,4,.3)'); gr.addColorStop(1, 'rgba(20,10,4,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
     const sombraM = new THREE.MeshBasicMaterial({ map: sombraT, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
     [[0, 0.25, 3.5, 3.3], [-1.75, -2.25, 1.5, 4.6]].forEach(a => { const m = mesh(scene, new THREE.PlaneGeometry(a[2], a[3]), sombraM, V(a[0], 0.009, a[1]), false); m.rotation.x = -Math.PI / 2; });
-    // montañas en capas (se aclaran con la distancia), nubes con volumen
-    [[-140, 30, '#8c86a8', '#b8a4b0', 1.7], [-108, 20, '#5e7563', '#94927e', 4.1], [-82, 11, '#3d6a34', '#6b8a4c', 0.6]].forEach(m => {
-      const g = malla(140, 1, (u, v, o) => { o[0] = (u - .5) * 230; o[2] = m[0]; o[1] = -1 + v * m[1] * (.5 + .27 * Math.sin(u * 11 + m[4]) + .15 * Math.sin(u * 27 + m[4] * 2.3) + .07 * Math.sin(u * 63 + m[4] * 5)); });
-      const c = new Float32Array(g.attributes.position.count * 3), a = lin(m[2]), b = lin(m[3]);
-      for (let i = 0; i < c.length / 3; i++) { const q = i > 140 ? b : a; c[i * 3] = q.r; c[i * 3 + 1] = q.g; c[i * 3 + 2] = q.b; }
-      g.setAttribute('color', new THREE.BufferAttribute(c, 3)); mesh(scene, g, new THREE.MeshBasicMaterial({ vertexColors: true }), null, false);
-    });
-    const nubeT = [0, 1, 2].map(() => tex(256, 128, (g, w, h) => {
-      for (let k = 0; k < 12; k++) { const x = w * (.18 + rnd() * .64), y = h * (.52 + rnd() * .2) - Math.sin(x / w * Math.PI) * h * .14, r = h * (.16 + rnd() * .2), gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(255,236,214,1)'); gr.addColorStop(.6, 'rgba(255,226,200,.8)'); gr.addColorStop(1, 'rgba(255,226,200,0)'); g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 6.3); g.fill(); }
-      g.globalCompositeOperation = 'source-atop'; const s = g.createLinearGradient(0, h * .3, 0, h * .9); s.addColorStop(0, 'rgba(255,190,140,0)'); s.addColorStop(.5, 'rgba(240,150,130,.45)'); s.addColorStop(1, 'rgba(150,110,150,.7)'); g.fillStyle = s; g.fillRect(0, 0, w, h);
-    }));
-    const nubes = []; for (let i = 0; i < 9; i++) {
-      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: nubeT[i % 3], transparent: true, depthWrite: false, fog: false, opacity: .96 })), a = 30 + rnd() * 22;
-      s.position.set(-95 + i * 24 + rnd() * 9, 13 + rnd() * 22 + (i % 2) * 9, -165 - rnd() * 20); s.scale.set(a, a * .5, 1); scene.add(s); nubes.push(s);
-    }
-    // árboles y palmas: una sola pieza con color por vértice
-    const veg = [];
-    function copa(x, y, z, r, c0, c1) {
-      const g = new THREE.SphereGeometry(r, 16, 11), p = g.attributes.position, col = new Float32Array(p.count * 3), a = lin(c0), b = lin(c1);
-      for (let i = 0; i < p.count; i++) {
-        const vx = p.getX(i) / r, vy = p.getY(i) / r, vz = p.getZ(i) / r, k = 1 + 0.17 * Math.sin(vx * 5.1 + x) * Math.sin(vy * 4.3 + z) + 0.1 * Math.sin(vz * 6.7 + vx * 3);
-        p.setXYZ(i, vx * k * r, vy * k * r * .85, vz * k * r); const t = clamp(.45 + vy * .5 + (k - 1) * 1.6, 0, 1);
-        col[i * 3] = a.r + (b.r - a.r) * t; col[i * 3 + 1] = a.g + (b.g - a.g) * t; col[i * 3 + 2] = a.b + (b.b - a.b) * t;
-      }
-      g.computeVertexNormals(); coser(g, 16, 11); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); veg.push([g, null, M([x, y, z])]);
-    }
-    function arbol(x, z, s) {
-      veg.push([loft([[0, .2 * s], [.25 * s, .14 * s], [1.3 * s, .11 * s, null, 0, .05 * s], [2.5 * s, .08 * s, null, 0, .02 * s]], 8, 2), 0x5d4127, M([x, 0, z])]);
-      const tono = [['#1f5a26', '#4d9a3c'], ['#27682a', '#62ad48'], ['#1b5022', '#44903a']];
-      for (let k = 0; k < 6; k++) { const a = k * 1.05 + x, d = k ? (.55 + rnd() * .3) * s : 0, t = tono[k % 3]; copa(x + Math.cos(a) * d, (2.5 + (k ? rnd() * .7 : .75)) * s, z + Math.sin(a) * d, (k ? .72 + rnd() * .3 : 1.0) * s, t[0], t[1]); }
-    }
-    function palma(x, z, s) {
-      veg.push([loft([[0, .15 * s], [1.4 * s, .11 * s, null, 0, .1 * s], [3 * s, .09 * s, null, 0, .32 * s], [4.5 * s, .075 * s, null, 0, .7 * s]], 8, 3), 0x8a6f4d, M([x, 0, z])]);
-      const L = 2.3 * s;
-      for (let k = 0; k < 10; k++) {
-        const cae = .55 + (k % 3) * .22, g = malla(2, 7, (u, v, o) => { const w = .3 * s * Math.pow(Math.sin(Math.PI * (.06 + .94 * v)), .7); o[0] = (u - .5) * 2 * w; o[2] = -v * L * (1 - .22 * v); o[1] = .3 * L * v - cae * L * v * v - Math.abs(u - .5) * w * .7; });
-        veg.push([g, ['#3a8a33', '#4c9c3c', '#2f7a2c'][k % 3], M([x + .7 * s, 4.5 * s, z], [0, k * Math.PI / 5 + .3, 0])]);
-      }
-      veg.push([esf(.2 * s, .2 * s, .2 * s, 8, 6), 0x5a4a2a, M([x + .7 * s, 4.42 * s, z])]);
-    }
-    [[-3.7, -7, .95], [-5.4, -10.5, 1.2], [-2.7, -14, 1.1], [-7.2, -17, 1.4], [3.3, -6.6, .95], [4.9, -10, 1.2], [2.8, -14.5, 1.1], [6.8, -16, 1.4], [-4.6, -25, 1.5], [5.2, -26, 1.6], [.4, -29, 1.5], [9.5, -31, 1.7], [-10, -31, 1.7], [-12, -20, 1.5], [12, -21, 1.5]].forEach(a => arbol(a[0], a[1], a[2]));
-    [[4.3, -8, .72], [-2.3, -9.5, .78], [7.6, -12.5, .95], [-6.2, -13.5, .9], [1.9, -19, 1.05]].forEach(a => palma(a[0], a[1], a[2]));
-    mesh(scene, unir(veg), vegM);
+    // árboles de verdad (fotogramétricos, horneados con la luz de este cielo): guayacanes y mangos de la finca, y un samán grande al fondo
+    const nubes = [], HDv = OJ.HD;
+    arboles(scene, [
+      ['t_island01_a', -4.6, -7.4, 5.2], ['t_island02_a', 5.0, -8.4, 4.6], ['t_small02_a', -6.9, -11.5, 6.6], ['t_island02_b', 7.8, -12.6, 5.8],
+      ['t_island02_a', -1.6, -27, 5.2, 0xe2e8e6], ['t_island01_b', 3.2, -31, 6.2, 0xdce4e4], ['t_small02_a', -5.5, -33, 6.8, 0xdae2e4],
+      ['t_island01_a', 10.8, -19, 7.2, 0xe6ebe6], ['t_island02_b', -12.5, -16, 6.8], ['t_jacaranda_a', -22, -46, 14, 0xd2dade], ['t_jacaranda_a', 26, -58, 16, 0xccd6dc],
+    ].concat(HDv ? [['t_island01_b', -9.5, -24, 7.4, 0xdfe6e4], ['t_small02_a', 15, -26, 7.6, 0xd8e0e2], ['t_island02_a', 7.5, -40, 6, 0xd4dce0], ['t_jacaranda_a', -40, -70, 17, 0xc8d2d8], ['t_island01_a', -15, -9, 6.4]] : []), V(0.45, 1.9, 12.3));
     // malla detrás de la cancha
     const mallaT = tex(64, 64, (g, w, h) => { g.clearRect(0, 0, w, h); g.strokeStyle = 'rgba(190,200,205,.95)'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, 0); g.lineTo(w, h); g.moveTo(w, 0); g.lineTo(0, h); g.stroke(); }, 80, 5);
     mesh(scene, new THREE.PlaneGeometry(26, 1.4), new THREE.MeshBasicMaterial({ map: mallaT, transparent: true, alphaTest: 0.3, side: THREE.DoubleSide }), V(0, 0.7, -4.5), false);
@@ -382,6 +435,13 @@
       mesh(kio, new THREE.BoxGeometry(0.1, 0.12, 3.9), madera, V(-1.04, 0.06, 0)); }
     mesh(kio, new THREE.BoxGeometry(0.42, 0.06, 3.7), madera, V(-0.33, 0.42, 0));
     [-1.6, 0, 1.6].forEach(z => mesh(kio, new THREE.BoxGeometry(0.36, 0.4, 0.07), madera, V(-0.33, 0.2, z)));
+    // sillas plásticas y canastas de cerveza vacías (fotogramétricas): lo que nunca falta en una cancha de tejo
+    let vivo = true;
+    utileria(scene, [
+      { m: 'plastic_monobloc_chair_01', x: 2.2, z: -1.3, ry: -1.2 }, { m: 'plastic_monobloc_chair_01', x: 2.85, z: -2.35, ry: -0.9 },
+      { m: 'plastic_crate_03', x: 2.35, z: -3.35, ry: 0.3 }, { m: 'plastic_crate_03', x: 2.37, y: 0.268, z: -3.33, ry: 0.27 }, { m: 'plastic_crate_03', x: 2.34, y: 0.536, z: -3.36, ry: 0.35 },
+      { m: 'plastic_crate_03', x: 2.95, z: -3.15, ry: -0.2 }, { m: 'plastic_crate_03', x: -1.45, z: 1.0, ry: 1.1 },
+    ], () => vivo);
     const publico = [[0xc62828, GORRA, PELO, JEAN], [0x2456b8, null, 0x2a1a10, 0x3a3f4a], [0xf2f2f2, 0xf4f4f4, PELO, JEAN], [0xf2b705, null, 0x0e0c0b, 0x4a5d7a]].map((q, i) => {
       const g = new THREE.Group(); g.position.set(-0.33, 0, -1.28 + i * 0.85); g.rotation.y = -Math.PI / 2; kio.add(g);
       const p = [[torsoL(), q[0], M([0, .69, .02], [-.05, 0, 0], .93)], [cabezaL(q[1], q[2]), null, M([0, 1.25, 0], null, .93)], [pelvisL(), q[3], M([0, .65, .03])]];
@@ -394,14 +454,23 @@
 
     /* ---------------- luz ---------------- */
     // sol de los venados: bajo, dorado, desde la izquierda; sombras largas. El cielo rellena las sombras de azul
-    scene.add(new THREE.HemisphereLight(0x9fb8e8, 0x6b4a2c, 0.46));
-    const sun = new THREE.DirectionalLight(0xffb36e, 2.5); sun.position.set(-12, 6.2, 9); sun.target.position.set(0, 0, 3); scene.add(sun.target); sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -6.5, right: 6.5, top: 9, bottom: -9, near: 1, far: 40 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.02; sun.shadow.radius = 2.2; scene.add(sun);
+    // (la luz del cielo la da el entorno del HDRI; este hemisferio solo aclara un poquito las sombras)
+    scene.add(new THREE.HemisphereLight(0x8fa8d0, 0x5a4632, 0.22));
+    const sun = new THREE.DirectionalLight(0xffffff, 3.9); sun.color.setRGB(1, 0.72, 0.38);      // el mismo sol del HDRI: bajo (~14°), detrás y a la derecha
+    sun.target.position.set(0, 0, 3); sun.position.copy(V(0.88, 0.25, 0.47).normalize().multiplyScalar(24)).add(sun.target.position); scene.add(sun.target); sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -8.5, right: 8.5, top: 7, bottom: -7, near: 1, far: 60 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.02; sun.shadow.radius = 2.2; scene.add(sun);
     const boom = new THREE.PointLight(0xff8a2a, 0, 6); scene.add(boom);
 
     /* ---------------- cancha: cajón amarillo con greda ---------------- */
     // cajón de tablas reales pintadas de amarillo (foto de tablas con la pintura gastada, repintada en el lienzo)
-    const amarillo = pintura('#f6b114', 'rgba(70,46,0,.5)');
+    const amarillo = (g, w, h, foto) => {
+      pintura('#d99f1c', 'rgba(52,36,0,.32)')(g, w, h, foto);
+      if (!foto) return;
+      const r = azar(57); g.globalCompositeOperation = 'multiply';
+      for (let k = 0; k < 70; k++) { g.fillStyle = 'rgba(' + (120 + r() * 50 | 0) + ',' + (96 + r() * 40 | 0) + ',70,' + (.25 + r() * .4).toFixed(2) + ')'; g.beginPath(); g.ellipse(r() * w, r() * h, 2 + r() * 22, 1 + r() * 5, 0, 0, 6.3); g.fill(); }      // pintura saltada
+      const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.7, 'rgba(225,215,195,1)'); gr.addColorStop(1, 'rgba(150,128,100,1)'); g.fillStyle = gr; g.fillRect(0, 0, w, h);      // mugre y greda abajo
+      g.globalCompositeOperation = 'source-over';
+    };
     const woodY = matPintado('1k/distressed_painted_planks', amarillo, { fisico: true, roughness: .9, normalScale: 1.6, clearcoat: .12, fondo: '#d89a12' }); woodY.envMapIntensity = .7;
     const cancha = new THREE.Group(); cancha.position.set(0, 0.95, 0); cancha.rotation.x = -TILT; scene.add(cancha);
     // greda: barro gris húmedo de verdad (foto), con los huecos de tantos tejos
@@ -607,17 +676,17 @@
     const procJ = [pelvis, bD.sup, bD.inf, bD.mano, bI.sup, bI.inf, bI.mano, pD.sup, pD.inf, pD.pie, pI.sup, pI.inf, pI.pie];
     const PUESTO = V(JX - 0.04, 0, JZ + 0.04), ESPERA = V(1.8, 0, 9.0);
     const rj = { j: [null, null], mano: [null, null], ms: [1, 1], S: null, baila: 0, quien: -1, ov: 0, fin: null };
+    const SILLAS = [[2.2, -1.3, -1.2], [2.85, -2.35, -0.9]];      // x, z, hacia dónde mira el que se sienta
     const gente = multitud(scene, [
-      { m: 'remy', fijo: true, jug: 0 }, { m: 'claire', fijo: true, jug: 1 },
+      { m: 'jugador_hombre', fijo: true, jug: 0, alto: 1.75 }, { m: 'jugador_mujer', fijo: true, jug: 1, alto: 1.65 },
       // en la banca del kiosco
-      { m: 'campesina', padre: kio, x: -0.36, z: -1.28, ry: Math.PI / 2, reposo: 'sentado', alto: 1.64 },
-      { m: 'abe_anciano', padre: kio, x: -0.36, z: -0.43, ry: Math.PI / 2, reposo: 'sentado', alto: 1.68 },
-      { m: 'megan', padre: kio, x: -0.36, z: 0.42, ry: Math.PI / 2, reposo: 'sentado', alto: 1.66 },
-      { m: 'timmy_nino', padre: kio, x: -0.36, z: 1.27, ry: Math.PI / 2, reposo: 'sentado', alto: 1.2 },
-      // de pie junto a la cancha
-      { m: 'megan', x: 2.4, z: -1.35, ry: -0.75, alto: 1.62, vel: 0.92 }, { m: 'abe_anciano', x: 3.05, z: -2.3, ry: -0.55, alto: 1.72 },
-      { m: 'timmy_nino', x: 2.05, z: -0.55, ry: -1.0, alto: 1.12, vel: 1.08 }, { m: 'campesina', x: -3.25, z: 0.55, ry: 0.85, alto: 1.6 },
-      { m: 'campesina', x: -0.9, z: -5.4, ry: 0.15, alto: 1.68, sombra: false }, { m: 'abe_anciano', x: 1.3, z: -5.7, ry: -0.2, alto: 1.7, sombra: false },
+      { m: 'kate', padre: kio, x: -0.36, z: -1.28, ry: Math.PI / 2, reposo: 'sentado', alto: 1.64 },
+      { m: 'leonard', padre: kio, x: -0.36, z: -0.43, ry: Math.PI / 2, reposo: 'sentado', alto: 1.76 },
+      { m: 'louise', padre: kio, x: -0.36, z: 0.42, ry: Math.PI / 2, reposo: 'sentado', alto: 1.62 },
+      { m: 'david', padre: kio, x: -0.36, z: 1.27, ry: Math.PI / 2, reposo: 'sentado', alto: 1.78 },
+      // en sillas plásticas al otro lado de la cancha
+      { m: 'suzie', x: SILLAS[0][0], z: SILLAS[0][1], ry: SILLAS[0][2], reposo: 'sentado', alto: 1.62 },
+      { m: 'joe', x: SILLAS[1][0], z: SILLAS[1][1], ry: SILLAS[1][2], reposo: 'sentado', alto: 1.78 },
     ], ['quieto', 'sentado', 'lanzar', 'saludar', 'llorar', 'susto', 'samba', 'hiphop', 'dance', 'capoeira'], G2 => {
       const sentados = G2.lista.filter(p => p.def.reposo === 'sentado').length;
       if (sentados) publico.forEach(g => { g.visible = false; });
@@ -1006,7 +1075,7 @@
       const kk = 1 - Math.exp(-real * kc); camP.lerp(camPD, kk); camL.lerp(camLD, kk);
       cam.position.set(camP.x + (Math.random() - .5) * shake, camP.y + (Math.random() - .5) * shake, camP.z); cam.lookAt(camL);
     };
-    game.dispose = function () { if (hud) hud.remove(); if (OJ.input === game.input) OJ.input = null; gente.dispose(); OJ.liberar(scene); extra.forEach(o => o.dispose()); };
+    game.dispose = function () { vivo = false; if (hud) hud.remove(); if (OJ.input === game.input) OJ.input = null; gente.dispose(); OJ.liberar(scene); extra.forEach(o => o.dispose()); };
     game.reiniciar = () => OJ.app.jugar('tejo', opt);
 
     /* Optimización: las sombras solo se calculan para lo que está cerca de la cancha, y lo lejano ni las recibe */
@@ -1029,4 +1098,6 @@
   OJ.Tejo.piezas = { unir, loft, esf, M, lin, torsoL, pelvisL, musloL, piernaL, anteL, zapatoL, brazoSupL, manoL, cabezaL, PIEL, PELO, JEAN, GORRA };
   /* Fotos reales y gente realista (también los usa el bolo criollo) */
   OJ.Tejo.foto = { uvM, matPintado, pintura, multitud, accionDe, hueso, calcomania, follaje };
+  /* Escenario fotográfico: cielo HDRI, árboles horneados, matas instanciadas y utilería */
+  OJ.Tejo.escena = { cielo, arboles, matas, utileria };
 })();
