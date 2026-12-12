@@ -114,6 +114,8 @@ async function pool(items, worker, onProgress) {
     getJson(API + 'blocklist.json'), getText(FREETV)
   ]);
   const blocked = new Set(blocklist.map(b => b.channel));
+  // canales que quitamos nosotros y no deben volver a salir en la app
+  ['Canal9Cosespu.co'].forEach(id => blocked.add(id));
   const logoOf = {};
   for (const l of logos) {
     if (!l.in_use || l.feed) continue;
