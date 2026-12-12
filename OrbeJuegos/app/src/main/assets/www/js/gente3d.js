@@ -80,10 +80,13 @@
       g.add(cuerpo);
       const mixer = new THREE.AnimationMixer(cuerpo);
       let actual = null, reposo = opc.reposo || 'quieto';
+      // una pista de un hueso que este personaje no tiene moverá al personaje entero (three r128): se quitan
+      const huesos = new Set(); cuerpo.traverse(o => { if (o.isBone) huesos.add(o.name); });
+      const propios = {}, soloMisHuesos = c => { const t = c.tracks.filter(k => huesos.has(k.name.split('.')[0])); return t.length === c.tracks.length ? c : new THREE.AnimationClip(c.name, c.duration, t); };
       const p = {
         g, cuerpo, mixer,
         hacer(clave, o) {
-          o = o || {}; const c = clips[clave]; if (!c) return false;
+          o = o || {}; const c = propios[clave] || (clips[clave] && (propios[clave] = soloMisHuesos(clips[clave]))); if (!c) return false;
           const a = mixer.clipAction(c);
           a.reset(); a.setLoop(o.vueltas === 1 ? THREE.LoopOnce : THREE.LoopRepeat, o.vueltas || Infinity);
           a.clampWhenFinished = true; a.timeScale = o.vel || 1;
