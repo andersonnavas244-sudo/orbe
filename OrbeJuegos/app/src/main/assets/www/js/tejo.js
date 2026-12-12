@@ -158,6 +158,8 @@
    */
   function multitud(scene, defs, anims, alListo) {
     const M = { lista: [], listo: false, muerto: false };
+    // celulares de gama baja (OJ.HD falso): menos público y sin sombras del público, para que vaya fluido
+    if (!OJ.HD) { let n = 0; defs = defs.filter(d => d.fijo || n++ < 4).map(d => d.fijo ? d : Object.assign({}, d, { sombra: false })); }
     const G = OJ.Gente, nombres = [];
     defs.forEach(d => { if (nombres.indexOf(d.m) < 0) nombres.push(d.m); });
     M.promesa = !G ? Promise.resolve(false) : G.cargar(nombres, anims).then(() => {
