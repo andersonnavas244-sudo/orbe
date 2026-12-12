@@ -11,6 +11,7 @@
  * La física es propia: la misma simulación sirve para el tiro real, la guía y la puntería de la máquina.
  */
 (function () {
+  const GENTE_TIENDA = false;      // personas de ambiente apagadas hasta tener modelos de mejor calidad
   'use strict';
   const { V, std, tex, mesh, sprite, clamp } = OJ;
   const G = 9.8, DT = 1 / 240, BR = 0.028;                    // gravedad, paso de la simulación, radio de la bola
@@ -698,7 +699,7 @@
       { m: 'martha_anciana', x: 0.9, z: -1.38, ry: -0.45, alto: 1.58, vel: 0.92 },
       { m: 'campesina', x: -1.22, z: -0.55, ry: 1.0, alto: 1.6 }
     ];
-    const gente = !opt.demo && OJ.Tejo && OJ.Tejo.foto && OJ.Tejo.foto.multitud && OJ.Gente
+    const gente = GENTE_TIENDA && !opt.demo && OJ.Tejo && OJ.Tejo.foto && OJ.Tejo.foto.multitud && OJ.Gente
       ? OJ.Tejo.foto.multitud(scene, OJ.HD ? DEF_G : DEF_G.slice(0, 2).map(d => Object.assign({}, d, { sombra: false })), ['quieto', 'saludar', 'samba', 'hiphop', 'dance']) : null;
     let genteT = 0;
     game.gente = gente;

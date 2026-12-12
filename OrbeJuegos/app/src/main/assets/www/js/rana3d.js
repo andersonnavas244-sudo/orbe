@@ -45,6 +45,7 @@
  * Todas las animaciones avanzan solo con update(dt).
  */
 (function () {
+  const GENTE_TIENDA = false;      // personas de ambiente apagadas hasta tener modelos de mejor calidad
   'use strict';
   const { V, std, tex, mesh, sprite, clamp } = OJ;
   const TAU = Math.PI * 2, G = 9.8, DT = 1 / 240;
@@ -724,8 +725,9 @@
     });
     hp.push([esf(0.0125, 0.0115, 0.03, 10), M([-0.012, 0.004, 0.072], [0, 0.65, 0])], [esf(0.011, 0.0095, 0.022, 10), M([-0.012, -0.008, 0.034], [0.2, 0.15, 0])]);
     hp.push([new THREE.CylinderGeometry(0.034, 0.046, 1, 16), Mdir([0.045, 0.01, 0.18], [0.2, -0.26, 0.74])]);
-    mesh(mano, unir(hp), manoPiel, null, false);
-    { const pul = mesh(mano, new THREE.TorusGeometry(0.037, 0.006, 8, 22), std({ color: 0xd8342a, roughness: 0.7 }), V(0.066, -0.018, 0.255), false); pul.quaternion.setFromUnitVectors(V(0, 0, 1), V(0.155, -0.27, 0.56).normalize()); }
+    // la mano de caricatura se ve mal: solo se ve la argolla en el aire (la mano queda oculta)
+    mesh(mano, unir(hp), manoPiel, null, false).visible = false;
+    { const pul = mesh(mano, new THREE.TorusGeometry(0.037, 0.006, 8, 22), std({ color: 0xd8342a, roughness: 0.7 }), V(0.066, -0.018, 0.255), false); pul.quaternion.setFromUnitVectors(V(0, 0, 1), V(0.155, -0.27, 0.56).normalize()); pul.visible = false; }
     const argMano = mesh(mano, argG, argM, V(0, 0, 0), false);
     let manoVer = true, carga = 0, cargaObj = 0, angObj = 0, angMano = 0, flick = 0;
     const NG = 22, guiaG = new THREE.SphereGeometry(0.011, 8, 6), guiaM = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, depthWrite: false, toneMapped: false });
@@ -771,7 +773,7 @@
       { m: 'martha_anciana', x: 0.66, z: -1.34, ry: -0.35, alto: 1.58, vel: 0.92 },
       { m: 'campesino', x: 1.08, z: -0.78, ry: -0.9, alto: 1.7 }
     ];
-    const gente = OJ.Tejo && OJ.Tejo.foto && OJ.Tejo.foto.multitud && OJ.Gente
+    const gente = GENTE_TIENDA && OJ.Tejo && OJ.Tejo.foto && OJ.Tejo.foto.multitud && OJ.Gente
       ? OJ.Tejo.foto.multitud(scene, OJ.HD ? DEF_G : DEF_G.slice(0, 2).map(d => Object.assign({}, d, { sombra: false })), ['quieto', 'saludar', 'samba', 'hiphop', 'dance']) : null;
     let genteT = 0;      // cuánto falta para que vuelvan a quedarse quietos después de aplaudir
     view.gente = gente;

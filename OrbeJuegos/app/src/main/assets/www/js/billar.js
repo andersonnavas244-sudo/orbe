@@ -7,6 +7,7 @@
  * La física es 2D sobre el paño, con paso fijo, y es la misma para el tiro real y para lo que "piensa" la máquina.
  */
 (function () {
+  const GENTE_TIENDA = false;      // personas de ambiente apagadas hasta tener modelos de mejor calidad
   'use strict';
   const { V, std, tex, planks, noise, mesh, clamp } = OJ;
   const HX = 0.71, HZ = 1.42, BR = 0.0305, LX = HX - BR, LZ = HZ - BR, Y = 0.8, DT = 1 / 240, D2 = 4 * BR * BR;
@@ -485,7 +486,7 @@
       { m: 'martha_anciana', x: -0.98, z: -2.05, ry: 0.5, alto: 1.62, vel: 0.95 },
       { m: 'megan', x: 0.62, z: -2.2, ry: -0.3, alto: 1.64 }
     ];
-    const gente = OJ.Tejo && OJ.Tejo.foto && OJ.Tejo.foto.multitud && OJ.Gente
+    const gente = GENTE_TIENDA && OJ.Tejo && OJ.Tejo.foto && OJ.Tejo.foto.multitud && OJ.Gente
       ? OJ.Tejo.foto.multitud(scene, OJ.HD ? DEF_G : DEF_G.slice(0, 2).map(d => Object.assign({}, d, { sombra: false })), ['quieto', 'sentado', 'saludar', 'samba', 'hiphop', 'dance'], G2 => {
       }) : null;
     game.gente = gente;
