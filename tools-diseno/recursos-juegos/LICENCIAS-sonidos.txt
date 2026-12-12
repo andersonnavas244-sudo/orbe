@@ -26,3 +26,4 @@ air-whoosh:  https://opengameart.org/content/air-whoosh
 bell-dingschimes:  https://opengameart.org/content/bell-dingschimes
 Música y ambiente (CC0, OpenGameArt): Funky House (Of Far Different Nature) https://opengameart.org/content/funky-house · Forest Ambience https://opengameart.org/content/forest-ambience · Apple Cider https://opengameart.org/content/apple-cider
 Golpes de Kenney (CC0): Impact Sounds https://kenney.nl/assets/impact-sounds
+Desde la 1.6 (dic-2026): menú = «Gunma-chan Gambol» de Yubatake, CC-BY 4.0, https://opengameart.org/content/gunma-chan-gambol ; mesa = «Deliciously Sour» de Matthew Pablo, CC-BY 3.0, https://opengameart.org/content/deliciously-sour . Créditos en Ajustes → Créditos.

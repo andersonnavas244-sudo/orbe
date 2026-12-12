@@ -289,12 +289,26 @@
       <div class="estad">${JUEGOS.map(x => `<div><span>${x[1]}</span><b>${stats[x[0]].g}</b><small>ganadas</small><b>${stats[x[0]].p}</b><small>perdidas</small></div>`).join('')}</div>
       ${app.premium ? '<button class="btn gris" data-x="sub">Administrar suscripción</button>' : '<button class="btn" data-x="premium">★ Quitar anuncios</button>'}
       <button class="btn gris" data-x="politica">Política de privacidad</button>
+      <button class="btn gris" data-x="creditos">Créditos</button>
       <button class="btn gris" data-x="cerrar">Cerrar</button>`);
     interruptores(v);
     const b = (x, f) => { const e = v.querySelector('[data-x="' + x + '"]'); if (e) e.onclick = f; };
-    b('cerrar', cerrarHoja); b('premium', premium);
+    b('cerrar', cerrarHoja); b('premium', premium); b('creditos', creditos);
     b('sub', () => { try { N && N.manageSubscription && N.manageSubscription(); } catch (e) { /* */ } });
     b('politica', () => { try { if (N && N.openUrl) N.openUrl(POLITICA); else window.open(POLITICA, '_blank'); } catch (e) { /* */ } });
+    v.addEventListener('click', e => { if (e.target === v) cerrarHoja(); });
+  }
+  /* créditos: las licencias CC-BY piden nombrar a los autores dentro de la app */
+  function creditos() {
+    const v = abrirHoja(`<h2>Créditos</h2>
+      <p><b>Música</b><br>«Gunma-chan Gambol» por Yubatake (CC-BY 4.0) · «Deliciously Sour» por Matthew Pablo, www.matthewpablo.com (CC-BY 3.0) ·
+      «Forest Ambience» (CC0). Fuente: OpenGameArt.org</p>
+      <p><b>Sonidos</b><br>Kenney (kenney.nl) y OpenGameArt.org, licencia CC0.</p>
+      <p><b>Texturas</b><br>Poly Haven y ambientCG, licencia CC0.</p>
+      <p><b>Personajes y animaciones</b><br>Mixamo (Adobe). Animaciones adicionales: Quaternius (CC0).</p>
+      <p><b>Juegos de Colombia</b> · hecho en Colombia 🇨🇴</p>
+      <button class="btn gris" data-x="cerrar">Cerrar</button>`);
+    const c = v.querySelector('[data-x="cerrar"]'); if (c) c.onclick = cerrarHoja;
     v.addEventListener('click', e => { if (e.target === v) cerrarHoja(); });
   }
   function premium() {
