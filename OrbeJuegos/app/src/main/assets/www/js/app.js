@@ -121,7 +121,7 @@
       ${segmento('Partida a', 'meta', [[9, '9', 'rápida'], [15, '15'], [27, '27', 'tradicional']], p.meta)}
       <button class="btn" data-x="jugar">Jugar</button>` : j === 'bolo' ? `
       <h2>Bolo criollo 3D</h2><p>Tumba los tres palos de madera al fondo de la pista de arena.</p>
-      <div class="reglas"><b>Por el aire</b> · como el tejo: cuentan todos los palos que caigan<br><b>Rodando</b> · como el bowling: solo cuentan de adelante hacia atrás en la ida; el rebote del matachero no vale<br>Cada palo vale <b>1</b> · el que abre la ronda es el <b>postor</b> y el que la cierra, el <b>matador</b> · el ganador se lleva <b>la cabra</b></div>
+      <div class="reglas"><b>Por el aire</b> · como el tejo: cuentan todos los palos que caigan<br><b>Rodando</b> · como el bowling: solo cuentan de adelante hacia atrás en la ida; el rebote del matachero no vale<br>Cada palo vale <b>1</b> · el que abre la ronda es el <b>postor</b> y el que la cierra, el <b>matador</b> · el ganador se lleva <b>el camuro</b></div>
       ${segmento('Jugadores', 'modo', [['ia', '1 jugador', 'contra la máquina'], ['2j', '2 jugadores', 'en el mismo celular']], p.modo)}
       ${segmento('Dificultad', 'dif', [[0, 'Fácil'], [1, 'Normal'], [2, 'Difícil']], p.dif)}
       ${segmento('Chico a', 'meta', [[9, '9', 'rápido'], [15, '15', 'tradicional'], [21, '21', 'largo']], p.meta)}
