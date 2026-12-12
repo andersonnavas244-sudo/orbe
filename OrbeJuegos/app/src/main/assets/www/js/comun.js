@@ -208,6 +208,10 @@
   OJ.setGame = function (g) {
     if (cur && cur.dispose) cur.dispose();
     cur = g; OJ.juego = g;
+    if (g && OJ.fondo) {
+      const f = g.demo ? ['musica_menu', .3] : (g.fondo || FONDO_JUEGO[g.nombre] || [null]);
+      OJ.fondo(f[0], f[1]);
+    }
     if (g) {
       R.toneMappingExposure = g.exposure || 1;
       g.scene.traverse(o => {
@@ -348,7 +352,36 @@
     OJ.snd[k] = function (x) { if (!grabado(k, FUERZA[k] && x != null ? FUERZA[k](x) : null)) sinte.apply(this, arguments); };
   }
   /* sonidos que solo existen grabados (si no hay grabación, no suenan) */
-  ['ambiente', 'aplauso', 'camuro', 'moneda', 'argolla', 'carta', 'baraja', 'swoosh', 'canica'].forEach(k => { if (!OJ.snd[k]) OJ.snd[k] = x => { grabado(k, x); }; });
+  ['ambiente', 'aplauso', 'camuro', 'moneda', 'argolla', 'carta', 'baraja', 'swoosh', 'canica', 'palo', 'pasos'].forEach(k => { if (!OJ.snd[k]) OJ.snd[k] = x => { grabado(k, x); }; });
+
+  /*
+   * Música y ambiente de fondo (CC0): un solo sonido largo en bucle, que cambia con suavidad.
+   * OJ.fondo('musica_menu' | 'musica_mesa' | 'ambiente_campo' | null, volumen). Se apaga con el sonido de la app y en pausa baja.
+   * Al cambiar de juego, setGame elige el fondo según el juego (o g.fondo si el juego lo trae).
+   */
+  const FONDO_JUEGO = { tejo: ['ambiente_campo', .55], bolo: ['ambiente_campo', .55], coca: ['ambiente_campo', .5], canicas: ['ambiente_campo', .5],
+    rana: ['musica_menu', .18], bolirana: ['musica_menu', .18], billar: ['musica_mesa', .2], parques: ['musica_mesa', .22], domino: ['musica_mesa', .22],
+    cartas: ['musica_mesa', .22], loteria: ['musica_mesa', .22] };
+  let fondoEl = null, fondoQuiere = null, fondoVol = .3;
+  function fondoAplicar() {
+    if (!fondoEl) return;
+    const activo = OJ.cfg.sonido && !OJ.mudo && !document.hidden;
+    fondoEl.volume = Math.max(0, Math.min(1, fondoVol * (OJ.pausado ? .35 : 1)));
+    if (activo && fondoEl.paused) fondoEl.play().catch(() => {}); else if (!activo && !fondoEl.paused) fondoEl.pause();
+  }
+  OJ.fondo = function (nombre, vol) {
+    fondoVol = vol == null ? .3 : vol;
+    if (nombre === fondoQuiere) { fondoAplicar(); return; }
+    fondoQuiere = nombre;
+    if (fondoEl) { const viejo = fondoEl; fondoEl = null; let v = viejo.volume; const t = setInterval(() => { v -= .05; if (v <= 0) { clearInterval(t); viejo.pause(); viejo.src = ''; } else viejo.volume = v; }, 40); }
+    if (!nombre) return;
+    fondoEl = new Audio('audio/' + nombre + '.ogg'); fondoEl.loop = true; fondoEl.volume = 0; fondoEl.preload = 'auto';
+    fondoAplicar();
+  };
+  // el navegador solo deja sonar después del primer toque; también se ajusta al pausar, ocultar la app o cambiar el sonido
+  ['pointerdown', 'keydown'].forEach(ev => window.addEventListener(ev, fondoAplicar, { passive: true }));
+  document.addEventListener('visibilitychange', fondoAplicar);
+  setInterval(fondoAplicar, 700);
   OJ.vib = function (ms) {
     if (!OJ.cfg.vibrar) return;
     try { if (OJ.N && OJ.N.vibrate) OJ.N.vibrate(ms); else if (navigator.vibrate) navigator.vibrate(ms); } catch (e) { /* */ }
